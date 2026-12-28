@@ -16,7 +16,8 @@ async def migrate():
                 name TEXT PRIMARY KEY, checksum TEXT NOT NULL,
                 applied_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
             root = Path(__file__).resolve().parent
-            sources = [root / "sql" / "01_schema.sql", root / "sql" / "02_seed.sql"]
+            sql_dir = root / "sql" if (root / "sql").is_dir() else root.parent / "sql"
+            sources = [sql_dir / "01_schema.sql", sql_dir / "02_seed.sql"]
             sources += sorted((root / "migrations").glob("*.sql"))
             for source in sources:
                 content = source.read_text()
