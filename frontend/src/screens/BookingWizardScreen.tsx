@@ -11,6 +11,7 @@ import {
 import { api, SessionType, Instrument, SlotAvailability } from '../api/client';
 import { useStore } from '../store/useStore';
 import { getLocalDateString, formatTime12h } from '../utils/date';
+import { scheduleBookingReminders } from '../utils/localReminders';
 import { AcousticRejectionModal } from '../components/AcousticRejectionModal';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { LightningSvg } from '../components/LightningSvg';
@@ -375,6 +376,12 @@ export const BookingWizardScreen: React.FC<BookingWizardScreenProps> = ({ onBook
         instruments: selectedInstrumentsList,
       });
       setSuccessBooking(res);
+      scheduleBookingReminders({
+        id: res.id,
+        session_name: res.session_name,
+        booking_date: res.booking_date,
+        end_time: res.end_time,
+      });
       const hasAcousticWarnings = (res.acoustic_warnings || []).length > 0;
       const warningSuffix = hasAcousticWarnings ? ` Acoustic notice: ${res.acoustic_warnings![0]}` : '';
       const windowLabel = `${formatTime12h(res.start_time)}-${formatTime12h(res.end_time)}`;

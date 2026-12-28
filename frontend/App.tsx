@@ -32,6 +32,7 @@ import { AnimatedPressable } from './src/components/AnimatedPressable';
 import { LightningSvg } from './src/components/LightningSvg';
 import { PunkRansomLogo } from './src/components/PunkRansomLogo';
 import { RockTextureOverlay } from './src/components/RockTextureOverlay';
+import { ensureRemindersChannel } from './src/utils/localReminders';
 
 // Dynamically inject Google Fonts on Web
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -86,9 +87,10 @@ export default function App() {
   const screenFade = useRef(new Animated.Value(1)).current;
   const screenSlide = useRef(new Animated.Value(0)).current;
 
-  // Restore saved Google session from secure storage on app startup
+  // Restore saved Google session and ensure Android notification channel exists
   useEffect(() => {
     hydrateSession();
+    ensureRemindersChannel();
   }, [hydrateSession]);
 
   // Handle Google Calendar OAuth ?code=... return on Web (runs after auth hydration)

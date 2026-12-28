@@ -58,3 +58,10 @@ def test_send_expo_push_retries_on_500():
         results = notifier.send_expo_push(["ExponentPushToken[abc]"], "Hi", "There", max_retries=2)
         assert results == [{"status": "ok"}]
         assert mock_client.__enter__.return_value.post.call_count == 2
+
+
+def test_format_time_12h():
+    assert notifier._format_time_12h("06:00:00") == "6:00 AM"
+    assert notifier._format_time_12h("12:30:00") == "12:30 PM"
+    assert notifier._format_time_12h("19:00:00") == "7:00 PM"
+    assert notifier._format_time_12h("00:15:00") == "12:15 AM"

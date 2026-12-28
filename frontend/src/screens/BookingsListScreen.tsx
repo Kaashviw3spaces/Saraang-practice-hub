@@ -15,6 +15,7 @@ import {
 import { api, BookingResponse } from '../api/client';
 import { useStore } from '../store/useStore';
 import { getLocalDateString, formatTime12h } from '../utils/date';
+import { cancelBookingReminders } from '../utils/localReminders';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { RockTextureOverlay } from '../components/RockTextureOverlay';
 import { LightningSvg } from '../components/LightningSvg';
@@ -77,6 +78,7 @@ export const BookingsListScreen: React.FC<BookingsListScreenProps> = ({ onNaviga
     setCancellingId(booking.id);
     try {
       await api.cancelBooking(booking.id);
+      cancelBookingReminders(booking.id);
       setConfirmCancelId(null);
       showNotification({
         title: 'RESERVATION CANCELLED',

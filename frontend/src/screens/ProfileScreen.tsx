@@ -19,6 +19,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { RockTextureOverlay } from '../components/RockTextureOverlay';
 import { SoundwaveSvg } from '../components/SoundwaveSvg';
 import { LightningSvg } from '../components/LightningSvg';
+import { ensureRemindersChannel } from '../utils/localReminders';
 
 const INSTRUMENTS = [
   'Electric Guitar',
@@ -291,6 +292,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         setPushTokenStatus('Notification permission denied in phone settings.');
         return;
       }
+      await ensureRemindersChannel();
       const tokenData = await Notifications.getExpoPushTokenAsync();
       await api.registerPushToken(tokenData.data);
       setPushTokenStatus('Notifications enabled on this device.');

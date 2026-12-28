@@ -47,6 +47,21 @@ celery_app.conf.update(
 )
 
 
+def _format_time_12h(time_str: Any) -> str:
+    """Formats 'HH:MM[:SS]' into compact 12-hour format, e.g. '19:00:00' -> '7:00 PM'."""
+    parts = str(time_str or "").strip().split(":")
+    if len(parts) < 2:
+        return str(time_str or "")
+    try:
+        hour = int(parts[0])
+        minute = parts[1][:2].zfill(2)
+    except ValueError:
+        return str(time_str or "")
+    suffix = "PM" if hour >= 12 else "AM"
+    hour12 = hour % 12 or 12
+    return f"{hour12}:{minute} {suffix}"
+
+
 def _clear_dead_push_tokens(dead_tokens: List[str]) -> None:
     """Clears Expo push tokens reported as DeviceNotRegistered so future sends stay clean."""
     if not dead_tokens:
@@ -156,7 +171,7 @@ def send_booking_confirmation(
     Sends booking confirmation notification via Expo push and logs confirmation.
     """
     title = "🎸 BOOKING CONFIRMED"
-    body = f"Your reservation on {booking_date} ({start_time[:5]}–{end_time[:5]}) is locked in!"
+    body = f"Your reservation on {booking_date} ({_format_time_12h(start_time)}-{_format_time_12h(end_time)}) is locked in!"
     logger.info(
         "🚀 [BOOKING CONFIRMED] Booking #%s for %s (%s). Room: %s on %s from %s to %s. Acoustic Level: %s dB",
         booking_id,
@@ -195,7 +210,7 @@ def send_cancellation_alert(
     Dispatches cancellation notification via Expo push and logs cancellation.
     """
     title = "🛑 RESERVATION CANCELLED"
-    body = f"Your reservation #{booking_id} on {booking_date} at {start_time[:5]} has been cancelled."
+    body = f"Your reservation #{booking_id} on {booking_date} at {_format_time_12h(start_time)} has been cancelled."
     logger.info(
         "🛑 [CANCELLATION ALERT] Booking #%s CANCELLED for %s (%s). Room: %s on %s at %s.",
         booking_id,
@@ -234,7 +249,7 @@ def send_session_expiry_warning(
     """
     title = "⚠️ 15 MINS REMAINING // REBOOK OR VACATE"
     message = (
-        f"Your rehearsal slot ends at {end_time[:5]}. "
+        f"Your rehearsal slot ends at {_format_time_12h(end_time)}. "
         "Please either rebook an available upcoming slot or prepare to vacate the room."
     )
     logger.info(
@@ -280,7 +295,7 @@ def send_session_over_alert(
     """
     title = "🛑 SESSION IS NOW OVER // PLEASE VACATE"
     message = (
-        f"Your rehearsal slot ended at {end_time[:5]}. "
+        f"Your rehearsal slot ended at {_format_time_12h(end_time)}. "
         "The session is now officially over. Please pack up all instruments and vacate the room for the next band."
     )
     logger.warning(
@@ -405,7 +420,7 @@ def check_session_expiry_reminders() -> str:
                 # Insert into notifications history table
                 title = "⚠️ 15 MINS REMAINING // REBOOK OR VACATE"
                 msg = (
-                    f"Your {r['session_name']} slot ends at {str(r['end_time'])[:5]}. "
+                    f"Your {r['session_name']} slot ends at {_format_time_12h(r['end_time'])}. "
                     "Please either rebook an available upcoming slot or prepare to vacate the room."
                 )
                 try:
@@ -488,7 +503,7 @@ def check_session_over_alerts() -> str:
 
                 title = "🛑 SESSION IS NOW OVER // PLEASE VACATE"
                 msg = (
-                    f"Your {r['session_name']} slot ended at {str(r['end_time'])[:5]}. "
+                    f"Your {r['session_name']} slot ended at {_format_time_12h(r['end_time'])}. "
                     "The session is now officially over. Please pack up all instruments and vacate the room for the next band."
                 )
                 try:
@@ -564,7 +579,7 @@ def check_upcoming_sessions_reminder() -> str:
                 booking_id = r["id"]
                 if not _claim_dedup_key(r_client, f"saraang:upcoming_sent:{booking_id}", 7200):
                     continue
-                start_str = str(r["start_time"])[:5]
+                start_str = _format_time_12h(r["start_time"])
                 title = "STARTING SOON // HEAD TO THE STUDIO"
                 msg = f"Your {r['session_name']} slot starts at {start_str}."
                 try:
