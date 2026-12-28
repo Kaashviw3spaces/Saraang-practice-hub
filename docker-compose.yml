@@ -49,6 +49,13 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-saraang_db}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
+      - APP_ENV=${APP_ENV:-development}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
+      - GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS:-}
+      - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - CALENDAR_ENCRYPTION_KEY=${CALENDAR_ENCRYPTION_KEY:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006}
     ports:
       - "${BACKEND_PORT:-8001}:8000"
     volumes:

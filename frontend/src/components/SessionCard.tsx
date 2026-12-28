@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
     marginBottom: 3,
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
   },
   rigSubtitle: {
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   statusBadge: {

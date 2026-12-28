@@ -14,6 +14,17 @@ Main API entrypoint handling:
 import os
 from contextlib import asynccontextmanager
 from datetime import date, time, datetime
+from zoneinfo import ZoneInfo
+
+CAMPUS_TZ = os.getenv("CAMPUS_TIMEZONE", "Asia/Kolkata")
+
+
+def campus_now() -> datetime:
+    return datetime.now(ZoneInfo(CAMPUS_TZ))
+
+
+def campus_today() -> date:
+    return campus_now().date()
 from typing import List, Optional, Dict, Any
 import logging
 
@@ -60,7 +71,7 @@ async def lifespan(app: FastAPI):
         )
         logger.info("Database pool established.")
 
-        # Ensure notifications table and indexes exist
+        # Ensure notifications table and indexes exist, and users table has profile columns
         async with db_pool.acquire() as conn:
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS notifications (
@@ -77,8 +88,53 @@ async def lifespan(app: FastAPI):
                 );
                 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread 
                 ON notifications(user_id, is_read, created_at DESC);
+
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS primary_instrument VARCHAR(100);
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS fun_tags TEXT[];
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(50) NOT NULL DEFAULT 'member';
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(128);
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS google_calendar_refresh_token_enc TEXT;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS google_calendar_connected_at TIMESTAMPTZ;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS google_calendar_email VARCHAR(150);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS google_calendar_event_id VARCHAR(255);
+
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+                ON users(google_sub) WHERE google_sub IS NOT NULL;
+                CREATE INDEX IF NOT EXISTS idx_users_email_lower
+                ON users(lower(email));
+
+                CREATE TABLE IF NOT EXISTS room_blackouts (
+                    id SERIAL PRIMARY KEY,
+                    room_id INT REFERENCES rooms(id) ON DELETE CASCADE,
+                    blackout_date DATE NOT NULL,
+                    start_time TIME NOT NULL,
+                    end_time TIME NOT NULL,
+                    reason VARCHAR(200) NOT NULL,
+                    created_by INT REFERENCES users(id) ON DELETE SET NULL,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT check_blackout_times CHECK (end_time > start_time)
+                );
+                CREATE INDEX IF NOT EXISTS idx_room_blackouts_date
+                ON room_blackouts(blackout_date, start_time, end_time);
+
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id SERIAL PRIMARY KEY,
+                    actor_id INT REFERENCES users(id) ON DELETE SET NULL,
+                    actor_email VARCHAR(150),
+                    action VARCHAR(64) NOT NULL,
+                    target_type VARCHAR(40),
+                    target_id INT,
+                    details JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
+                ON audit_logs(created_at DESC);
             """)
-            logger.info("Notifications table verified.")
+            logger.info("Notifications, Google auth, blackouts, and audit schema verified.")
     except Exception as e:
         logger.error("Failed to connect to PostgreSQL: %s", e)
         raise e
@@ -103,13 +159,27 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_default_cors = "http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006"
+_cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", _default_cors).split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/api/admin") or request.url.path.startswith("/api/auth"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 # Dependency to get a database connection from the pool
@@ -128,8 +198,8 @@ async def get_db():
 # ---------------------------------------------------------
 
 class PushTokenRequest(BaseModel):
-    user_id: int
-    push_token: str
+    user_id: Optional[int] = None  # Ignored; derived from authenticated Bearer token
+    push_token: str = Field(..., min_length=1, max_length=255)
     platform: Optional[str] = "expo"
 
 
@@ -137,13 +207,33 @@ class UserCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=100)
     email: str = Field(..., pattern=r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
     phone_number: Optional[str] = Field(None, max_length=20)
+    primary_instrument: Optional[str] = None
+    fun_tags: Optional[List[str]] = Field(default_factory=list)
+
+
+class AuthLoginRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., pattern=r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+    primary_instrument: str = Field(..., min_length=1, max_length=100)
+    fun_tags: List[str] = Field(default_factory=list)
+    provider: Optional[str] = "email"
+
+
+class GoogleAuthRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., pattern=r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+    primary_instrument: Optional[str] = "Electric Guitar"
+    fun_tags: List[str] = Field(default_factory=list)
+    google_token: Optional[str] = None
 
 
 class UserOut(BaseModel):
     id: int
     name: str
     email: str
-    phone_number: Optional[str]
+    phone_number: Optional[str] = None
+    primary_instrument: Optional[str] = None
+    fun_tags: Optional[List[str]] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -176,7 +266,7 @@ class BookingInstrumentItem(BaseModel):
 
 
 class BookingCreate(BaseModel):
-    user_id: int
+    user_id: Optional[int] = None  # Ignored; derived from authenticated Bearer token
     room_id: Optional[int] = None
     session_type_id: int
     booking_date: date
@@ -211,6 +301,8 @@ class BookingOut(BaseModel):
     status: str
     created_at: datetime
     instruments: List[Dict[str, Any]] = Field(default_factory=list)
+    acoustic_warnings: List[str] = Field(default_factory=list)
+    google_calendar_event_id: Optional[str] = None
 
 
 class SlotAvailability(BaseModel):
@@ -270,19 +362,112 @@ async def health_check():
 
 
 # ---------------------------------------------------------
+# Rishihood University Authentication & Security
+# ---------------------------------------------------------
+from authenticator import (
+    IS_PRODUCTION,
+    create_auth_router,
+    is_rishihood_email,
+)
+
+auth_router = create_auth_router(get_db)
+app.include_router(auth_router)
+
+get_current_user = auth_router.get_current_user
+get_optional_current_user = auth_router.get_optional_current_user
+require_admin = auth_router.require_admin
+require_super_admin = auth_router.require_super_admin
+
+from admin_router import create_admin_router
+
+admin_router = create_admin_router(get_db, require_admin, require_super_admin)
+app.include_router(admin_router)
+
+from google_calendar import create_calendar_router, sync_booking_created, sync_booking_deleted
+
+calendar_router = create_calendar_router(get_db, get_current_user)
+app.include_router(calendar_router)
+
+
+@app.get("/api/blackouts", tags=["Catalogue"])
+async def public_list_blackouts(
+    query_date: Optional[date] = Query(None, alias="date"),
+    conn=Depends(get_db),
+):
+    """Public read-only list of scheduled room blackouts (exams, maintenance, events)."""
+    rows = await conn.fetch(
+        """
+        SELECT rb.id, rb.room_id, r.name AS room_name,
+               rb.blackout_date, rb.start_time, rb.end_time, rb.reason
+        FROM room_blackouts rb
+        LEFT JOIN rooms r ON rb.room_id = r.id
+        WHERE ($1::date IS NULL AND rb.blackout_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date)
+           OR ($1::date IS NOT NULL AND rb.blackout_date = $1)
+        ORDER BY rb.blackout_date ASC, rb.start_time ASC
+        LIMIT 100
+        """,
+        query_date,
+    )
+    return [
+        {
+            "id": r["id"],
+            "room_id": r["room_id"],
+            "room_name": r["room_name"] or "All Rooms",
+            "blackout_date": str(r["blackout_date"]),
+            "start_time": str(r["start_time"]),
+            "end_time": str(r["end_time"]),
+            "reason": r["reason"],
+        }
+        for r in rows
+    ]
+
+
+@app.get("/api/policy", tags=["System"])
+async def get_club_policy():
+    """Returns club booking rules and privacy policy summary for in-app display and store review."""
+    return {
+        "club": "Saraang Music Club — Rishihood University",
+        "updated_at": "2026-12-29",
+        "booking_rules": [
+            "Operating hours: 6:00 AM to 11:00 PM.",
+            "Maximum 3 active bookings per member per day.",
+            "Participant counts strictly follow each session type limit.",
+            "Cancel bookings you will not attend so other members can use the room.",
+        ],
+        "privacy": {
+            "auth_provider": "Google OAuth 2.0 (Rishihood University accounts only: @rishihood.edu.in and valid subdomains).",
+            "data_collected": [],
+            "data_sharing": "",
+            "account_deletion": "Members may request data deletion by contacting Saraang Music Club leads.",
+        },
+    }
+
+
+# ---------------------------------------------------------
 # Users Endpoints
 # ---------------------------------------------------------
 
 @app.post("/api/users", response_model=UserOut, status_code=status.HTTP_201_CREATED, tags=["Users"])
-async def create_user(user: UserCreate, conn=Depends(get_db)):
-    """Registers a new music club user."""
+async def create_user(
+    user: UserCreate,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Admin-only user creation. Normal students sign in with Google SSO."""
     query = """
-        INSERT INTO users (name, email, phone_number)
-        VALUES ($1, $2, $3)
-        RETURNING id, name, email, phone_number, created_at
+        INSERT INTO users (name, email, phone_number, primary_instrument, fun_tags)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id, name, email, phone_number, primary_instrument, fun_tags, created_at
     """
     try:
-        row = await conn.fetchrow(query, user.name, user.email, user.phone_number)
+        row = await conn.fetchrow(
+            query,
+            user.name,
+            user.email.strip().lower(),
+            user.phone_number,
+            user.primary_instrument,
+            user.fun_tags or [],
+        )
         return dict(row)
     except asyncpg.UniqueViolationError:
         raise HTTPException(
@@ -292,23 +477,30 @@ async def create_user(user: UserCreate, conn=Depends(get_db)):
 
 
 @app.get("/api/users", response_model=List[UserOut], tags=["Users"])
-async def list_users(conn=Depends(get_db)):
-    """Lists all registered club members."""
-    rows = await conn.fetch("SELECT id, name, email, phone_number, created_at FROM users ORDER BY id ASC")
+async def list_users(
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Admin-only listing of registered club members (protects member phone/email PII)."""
+    rows = await conn.fetch(
+        "SELECT id, name, email, phone_number, primary_instrument, fun_tags, created_at FROM users ORDER BY id ASC"
+    )
     return [dict(r) for r in rows]
 
 
 @app.post("/api/users/push-token", tags=["Users"])
-async def register_push_token(req: PushTokenRequest, conn=Depends(get_db)):
-    """Registers an FCM / Expo push notification token for a user."""
-    user = await conn.fetchrow("SELECT id, name FROM users WHERE id = $1", req.user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    await conn.execute("UPDATE users SET push_token = $1 WHERE id = $2", req.push_token, req.user_id)
+async def register_push_token(
+    req: PushTokenRequest,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Registers an Expo push notification token for the authenticated user."""
+    user_id = current_user["id"]
+    await conn.execute("UPDATE users SET push_token = $1 WHERE id = $2", req.push_token, user_id)
     return {
         "status": "success",
-        "message": f"Push notification token successfully registered for user {user['name']}.",
-        "user_id": req.user_id,
+        "message": f"Push notification token registered for {current_user['name']}.",
+        "user_id": user_id,
         "token": req.push_token,
     }
 
@@ -581,9 +773,9 @@ async def get_live_sessions_status(conn=Depends(get_db)):
         FROM bookings b
         JOIN users u ON b.user_id = u.id
         JOIN session_types s ON b.session_type_id = s.id
-        WHERE b.booking_date = CURRENT_DATE
+        WHERE b.booking_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
           AND b.status = 'Confirmed'
-          AND CURRENT_TIME BETWEEN b.start_time AND b.end_time
+          AND (now() AT TIME ZONE 'Asia/Kolkata')::time BETWEEN b.start_time AND b.end_time
         """
     )
     active_by_session = {b["session_type_id"]: dict(b) for b in current_time_bookings}
@@ -637,9 +829,9 @@ async def get_live_rooms_status(conn=Depends(get_db)):
         FROM bookings b
         JOIN users u ON b.user_id = u.id
         JOIN session_types s ON b.session_type_id = s.id
-        WHERE b.booking_date = CURRENT_DATE
+        WHERE b.booking_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
           AND b.status = 'Confirmed'
-          AND CURRENT_TIME BETWEEN b.start_time AND b.end_time
+          AND (now() AT TIME ZONE 'Asia/Kolkata')::time BETWEEN b.start_time AND b.end_time
         """
     )
     active_by_room = {b["room_id"]: dict(b) for b in current_time_bookings}
@@ -699,7 +891,7 @@ async def list_rooms(conn=Depends(get_db)):
 @app.get("/api/rooms/{room_id}/schedule", tags=["Catalogue"])
 async def get_room_schedule(
     room_id: int,
-    query_date: date = Query(default_factory=date.today),
+    query_date: date = Query(default_factory=campus_today),
     conn=Depends(get_db),
 ):
     """Fetches confirmed bookings for a specific room on a given date."""
@@ -749,7 +941,7 @@ async def list_instruments(conn=Depends(get_db)):
 )
 async def get_session_slots_availability(
     session_type_id: int,
-    query_date: date = Query(default_factory=date.today, alias="date"),
+    query_date: date = Query(default_factory=campus_today, alias="date"),
     conn=Depends(get_db),
 ):
     """
@@ -812,6 +1004,15 @@ async def get_session_slots_availability(
 
     all_confirmed = list(bookings_map.values())
 
+    blackout_rows = await conn.fetch(
+        """
+        SELECT room_id, start_time, end_time, reason
+        FROM room_blackouts
+        WHERE blackout_date = $1 AND room_id IS NULL
+        """,
+        query_date,
+    )
+
     slots: List[SlotAvailability] = []
     # Operating hours: strictly 6:00 AM to 11:00 PM (17 1-hour slots: 06:00 to 23:00)
     for hour in range(6, 23):
@@ -824,6 +1025,51 @@ async def get_session_slots_availability(
         start_12 = hour if 1 <= hour <= 12 else (hour - 12 if hour > 12 else 12)
         end_12 = (hour + 1) if 1 <= (hour + 1) <= 12 else ((hour + 1) - 12 if (hour + 1) > 12 else 12)
         label = f"{start_12:02d}:00 {start_period} - {end_12:02d}:00 {end_period}"
+
+        # Block past dates and slots that have already ended today (campus IST)
+        now_ist = campus_now()
+        if query_date < now_ist.date() or (query_date == now_ist.date() and end_t <= now_ist.time()):
+            slots.append(
+                SlotAvailability(
+                    start_time=str(start_t),
+                    end_time=str(end_t),
+                    label=label,
+                    is_available=False,
+                    status="Past Date" if query_date < now_ist.date() else "Passed",
+                    current_participants=0,
+                    max_participants=session_limit,
+                    instruments_summary=[],
+                    collaborative_open=False,
+                    has_solo=False,
+                    booked_session_name=None,
+                    active_session_name=None,
+                )
+            )
+            continue
+
+        # Check campus-wide blackout window first
+        active_blackout = next(
+            (bo for bo in blackout_rows if bo["start_time"] < end_t and bo["end_time"] > start_t),
+            None,
+        )
+        if active_blackout:
+            slots.append(
+                SlotAvailability(
+                    start_time=str(start_t),
+                    end_time=str(end_t),
+                    label=label,
+                    is_available=False,
+                    status=f"Blocked: {active_blackout['reason']}",
+                    current_participants=0,
+                    max_participants=session_limit,
+                    instruments_summary=[],
+                    collaborative_open=False,
+                    has_solo=False,
+                    booked_session_name=None,
+                    active_session_name=None,
+                )
+            )
+            continue
 
         # Bookings overlapping this hour
         slot_bookings = [
@@ -1235,19 +1481,37 @@ async def check_acoustic_compatibility(
 # ---------------------------------------------------------
 
 @app.post("/api/bookings", response_model=BookingOut, status_code=status.HTTP_201_CREATED, tags=["Bookings"])
-async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
+async def create_booking(
+    booking: BookingCreate,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     """
-    Creates a new room booking while strictly validating:
+    Creates a new room booking for the authenticated user while validating:
     1. Daily Booking Limit: Maximum 3 active bookings per user per day.
     2. Capacity Enforcement: Participant count <= session type limit.
     3. Session Mode & Instrument Policies: Strict single-instrument Solo Practice, Session B acoustic limits.
-    4. Auto-Room Assignment: Automatic room selection with Jam Pod exclusion for Solo Practice and AI acoustic clearance.
-    5. Room Availability: PostgreSQL Exclusion constraint protects against double bookings.
+    4. Auto-Room Assignment: Best-fit room selection (acoustic checks are warning-only).
+    5. Room Availability: Slot collision checks and database safety.
     """
+    acting_user_id = current_user["id"]
     if booking.end_time <= booking.start_time:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="end_time must be strictly greater than start_time.",
+        )
+
+    # Reject past dates and slots that have already ended today (campus IST)
+    now_ist = campus_now()
+    if booking.booking_date < now_ist.date():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot book a slot for a past date. Please choose today or a future date.",
+        )
+    if booking.booking_date == now_ist.date() and booking.end_time <= now_ist.time():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This time slot has already passed. Please choose an upcoming slot.",
         )
 
     # ---------------------------------------------------------
@@ -1273,7 +1537,7 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
           AND booking_date = $2 
           AND status != 'Cancelled'
         """,
-        booking.user_id,
+        acting_user_id,
         booking.booking_date,
     )
     if active_user_bookings >= 3:
@@ -1285,7 +1549,7 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
     # ---------------------------------------------------------
     # RULE 2: User & Session Type Validation
     # ---------------------------------------------------------
-    user_row = await conn.fetchrow("SELECT id, name, email FROM users WHERE id = $1", booking.user_id)
+    user_row = await conn.fetchrow("SELECT id, name, email, push_token FROM users WHERE id = $1", acting_user_id)
     if not user_row:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1510,6 +1774,29 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
             booking.end_time,
         )
         busy_room_ids = {r["room_id"] for r in busy_rows}
+
+        # Exclude rooms blocked by admin/lead blackout windows (maintenance, exams, events)
+        blackout_rows = await conn.fetch(
+            """
+            SELECT room_id, reason FROM room_blackouts
+            WHERE blackout_date = $1
+              AND (start_time < $3 AND end_time > $2)
+            """,
+            booking.booking_date,
+            booking.start_time,
+            booking.end_time,
+        )
+        if blackout_rows:
+            blackout_all = any(b["room_id"] is None for b in blackout_rows)
+            if blackout_all:
+                reason = blackout_rows[0]["reason"]
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Rooms are unavailable during this slot due to a scheduled blackout: {reason}",
+                )
+            for b in blackout_rows:
+                busy_room_ids.add(b["room_id"])
+
         available_rooms = [r for r in all_rooms if r["id"] not in busy_room_ids]
 
         # Jam Pod Constraint: If Solo Practice, filter out "Jam Pod" rooms from available pool
@@ -1546,7 +1833,7 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
         session_rules = SessionTypeRules(**dict(session_row))
 
         chosen_evaluation = None
-        last_eval = None
+        best_warning_count = None
 
         for room_cand in candidate_rooms:
             room_profile = RoomAcousticProfile(**room_cand)
@@ -1571,33 +1858,17 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
                     instruments=instrument_profiles,
                     session_type=session_rules,
                 )
-                if eval_result.compatible:
+                # Warning-only policy: pick the first room with zero warnings,
+                # otherwise fall back to the room with the fewest warnings.
+                warn_count = len(eval_result.warnings)
+                if warn_count == 0:
                     assigned_room = room_cand
                     chosen_evaluation = eval_result
                     break
-                else:
-                    last_eval = eval_result
-
-        if not assigned_room:
-            primary_reason = "No available rooms can handle the acoustic load of your selected instruments at this time."
-            rejection_reasons = (
-                last_eval.rejection_reasons if last_eval and last_eval.rejection_reasons else [primary_reason]
-            )
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail={
-                    "message": f"Booking rejected by Acoustic AI: {primary_reason}",
-                    "ai_acoustics": {
-                        "compatible": False,
-                        "reason": primary_reason,
-                        "rejection_reasons": rejection_reasons,
-                        "effective_decibels": last_eval.effective_decibels if last_eval else 0.0,
-                        "max_allowed_decibels": last_eval.max_allowed_decibels if last_eval else 0.0,
-                        "frequency_collisions": last_eval.frequency_collisions if last_eval else [],
-                        "warnings": last_eval.warnings if last_eval else [],
-                    },
-                },
-            )
+                if best_warning_count is None or warn_count < best_warning_count:
+                    assigned_room = room_cand
+                    chosen_evaluation = eval_result
+                    best_warning_count = warn_count
 
     # ---------------------------------------------------------
     # Database Transaction: Insert Booking & Junction Instruments
@@ -1614,7 +1885,7 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
                 VALUES ($1, $2, $3, $4, $5, $6, $7, 'Confirmed', $8)
                 RETURNING id, user_id, room_id, session_type_id, booking_date, start_time, end_time, participant_count, status, practice_mode, created_at
                 """,
-                booking.user_id,
+                acting_user_id,
                 assigned_room["id"],
                 booking.session_type_id,
                 booking.booking_date,
@@ -1627,17 +1898,17 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
             logger.warning("Room booking collision: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Room '{assigned_room['name']}' is already booked during this time range on {booking.booking_date}.",
+                detail=f"This slot is already booked on {booking.booking_date}. Please choose another time.",
             )
 
         booking_id = booking_row["id"]
 
-        # Insert instruments junction
+        # Merge duplicate instrument_ids before inserting to avoid composite PK violation
         if booking.instruments:
-            records = [
-                (booking_id, item.instrument_id, item.quantity)
-                for item in booking.instruments
-            ]
+            merged_qty: Dict[int, int] = {}
+            for item in booking.instruments:
+                merged_qty[item.instrument_id] = merged_qty.get(item.instrument_id, 0) + item.quantity
+            records = [(booking_id, inst_id, qty) for inst_id, qty in merged_qty.items()]
             await conn.executemany(
                 """
                 INSERT INTO booking_instruments (booking_id, instrument_id, quantity)
@@ -1649,7 +1920,7 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
     # ---------------------------------------------------------
     # Redis Real-Time State Update & Celery Dispatch
     # ---------------------------------------------------------
-    if booking.booking_date == date.today():
+    if booking.booking_date == campus_today():
         await NowPlayingCache.set_room_active(
             room_id=assigned_room["id"],
             state_data={
@@ -1673,10 +1944,10 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
             INSERT INTO notifications (user_id, booking_id, title, message, type, channel, action_type)
             VALUES ($1, $2, $3, $4, 'success', 'IN_APP', 'none')
             """,
-            booking.user_id,
+            acting_user_id,
             booking_id,
             "🎸 BOOKING CONFIRMED",
-            f"Your reservation for {assigned_room['name']} on {booking.booking_date} ({booking.start_time}-{booking.end_time}) is locked in!",
+            f"Your {session_row['name']} booking on {booking.booking_date} ({str(booking.start_time)[:5]}–{str(booking.end_time)[:5]}) is locked in!",
         )
     except Exception as notif_err:
         logger.warning("Could not persist confirmation notification: %s", notif_err)
@@ -1707,6 +1978,20 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
             push_token=user_row.get("push_token"),
         )
 
+    # Best-effort automatic Google Calendar sync for booking owner
+    cal_event_id = await sync_booking_created(
+        conn=conn,
+        user_id=acting_user_id,
+        booking_id=booking_id,
+        session_name=session_row["name"],
+        room_name=assigned_room["name"],
+        booking_date=booking_row["booking_date"],
+        start_time=booking_row["start_time"],
+        end_time=booking_row["end_time"],
+        practice_mode=booking_row["practice_mode"],
+        participant_count=booking_row["participant_count"],
+    )
+
     return BookingOut(
         id=booking_id,
         user_id=booking_row["user_id"],
@@ -1724,6 +2009,8 @@ async def create_booking(booking: BookingCreate, conn=Depends(get_db)):
         status=booking_row["status"],
         created_at=booking_row["created_at"],
         instruments=[p.model_dump() for p in instrument_profiles],
+        acoustic_warnings=chosen_evaluation.warnings if chosen_evaluation else [],
+        google_calendar_event_id=cal_event_id,
     )
 
 
@@ -1733,8 +2020,12 @@ async def list_bookings(
     user_id: Optional[int] = None,
     room_id: Optional[int] = None,
     conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """Lists bookings with optional date, user, or room filters."""
+    """Lists bookings. Members only view their own; admins/leads may filter across users."""
+    is_privileged = (current_user.get("role") or "member") in {"admin", "lead"}
+    effective_user_id = user_id if is_privileged else current_user["id"]
+
     query = """
         SELECT 
             b.id, b.user_id, u.name AS user_name,
@@ -1742,7 +2033,7 @@ async def list_bookings(
             b.session_type_id, s.name AS session_name,
             b.booking_date, b.start_time, b.end_time,
             b.participant_count, b.status, b.created_at,
-            b.practice_mode
+            b.practice_mode, b.google_calendar_event_id
         FROM bookings b
         JOIN users u ON b.user_id = u.id
         JOIN rooms r ON b.room_id = r.id
@@ -1752,26 +2043,40 @@ async def list_bookings(
           AND ($3::int IS NULL OR b.room_id = $3)
         ORDER BY b.booking_date DESC, b.start_time DESC
     """
-    rows = await conn.fetch(query, booking_date, user_id, room_id)
+    rows = await conn.fetch(query, booking_date, effective_user_id, room_id)
     return [BookingOut(**dict(r), assigned_room_id=r["room_id"], instruments=[]) for r in rows]
 
 
 @app.post("/api/bookings/{booking_id}/cancel", tags=["Bookings"])
-async def cancel_booking(booking_id: int, conn=Depends(get_db)):
-    """Cancels a booking and clears active live room state in Redis."""
+async def cancel_booking(
+    booking_id: int,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Cancels a booking (owner or admin/lead only) and clears active live room state in Redis."""
     booking = await conn.fetchrow(
         """
-        SELECT b.id, b.room_id, b.booking_date, b.start_time, b.status,
-               u.name AS user_name, u.email AS user_email, r.name AS room_name
+        SELECT b.id, b.user_id, b.room_id, b.booking_date, b.start_time, b.end_time, b.status,
+               b.google_calendar_event_id,
+               u.name AS user_name, u.email AS user_email, u.push_token AS push_token,
+               s.name AS session_name, r.name AS room_name
         FROM bookings b
         JOIN users u ON b.user_id = u.id
         JOIN rooms r ON b.room_id = r.id
+        JOIN session_types s ON b.session_type_id = s.id
         WHERE b.id = $1
         """,
         booking_id,
     )
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
+
+    is_privileged = (current_user.get("role") or "member") in {"admin", "lead"}
+    if booking["user_id"] != current_user["id"] and not is_privileged:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only cancel your own bookings.",
+        )
 
     if booking["status"] == "Cancelled":
         return {"message": "Booking is already cancelled."}
@@ -1780,6 +2085,10 @@ async def cancel_booking(booking_id: int, conn=Depends(get_db)):
 
     # Clear active state in Redis
     await NowPlayingCache.clear_room(booking["room_id"])
+
+    # Best-effort delete synced Google Calendar event
+    if booking["google_calendar_event_id"]:
+        await sync_booking_deleted(conn, booking["user_id"], booking_id, booking["google_calendar_event_id"])
 
     # Record cancellation in notifications table
     try:
@@ -1791,7 +2100,7 @@ async def cancel_booking(booking_id: int, conn=Depends(get_db)):
             booking["user_id"],
             booking_id,
             "🛑 RESERVATION CANCELLED",
-            f"Your reservation #{booking_id} for {booking['room_name']} on {booking['booking_date']} has been cancelled.",
+            f"Your {booking['session_name']} booking #{booking_id} on {booking['booking_date']} ({str(booking['start_time'])[:5]}–{str(booking['end_time'])[:5]}) has been cancelled.",
         )
     except Exception as notif_err:
         logger.warning("Could not persist cancellation notification: %s", notif_err)
@@ -1805,7 +2114,7 @@ async def cancel_booking(booking_id: int, conn=Depends(get_db)):
             room_name=booking["room_name"],
             booking_date=str(booking["booking_date"]),
             start_time=str(booking["start_time"]),
-            push_token=booking.get("push_token"),
+            push_token=booking["push_token"],
         )
     except Exception as e:
         logger.warning("Celery dispatch unavailable (running synchronous notification mock): %s", e)
@@ -1816,7 +2125,7 @@ async def cancel_booking(booking_id: int, conn=Depends(get_db)):
             room_name=booking["room_name"],
             booking_date=str(booking["booking_date"]),
             start_time=str(booking["start_time"]),
-            push_token=booking.get("push_token"),
+            push_token=booking["push_token"],
         )
 
     return {
@@ -1830,8 +2139,15 @@ async def cancel_booking(booking_id: int, conn=Depends(get_db)):
 # ---------------------------------------------------------
 
 @app.get("/api/notifications", tags=["Notifications"])
-async def get_user_notifications(user_id: int, conn=Depends(get_db)):
-    """Retrieves recent notification history and unread count for the specified user."""
+async def get_user_notifications(
+    user_id: Optional[int] = None,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Retrieves recent notification history and unread count for the authenticated user."""
+    is_privileged = (current_user.get("role") or "member") in {"admin", "lead"}
+    target_user_id = user_id if (is_privileged and user_id is not None) else current_user["id"]
+
     rows = await conn.fetch(
         """
         SELECT id, user_id, booking_id, title, message, type, channel, action_type, is_read, created_at
@@ -1840,11 +2156,11 @@ async def get_user_notifications(user_id: int, conn=Depends(get_db)):
         ORDER BY created_at DESC
         LIMIT 50
         """,
-        user_id,
+        target_user_id,
     )
     unread_count = await conn.fetchval(
         "SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND is_read = FALSE",
-        user_id,
+        target_user_id,
     )
     return {
         "notifications": [
@@ -1867,26 +2183,46 @@ async def get_user_notifications(user_id: int, conn=Depends(get_db)):
 
 
 @app.patch("/api/notifications/{id}/read", tags=["Notifications"])
-async def mark_notification_read(id: int, conn=Depends(get_db)):
-    """Marks a single notification as read."""
-    await conn.execute("UPDATE notifications SET is_read = TRUE WHERE id = $1", id)
+async def mark_notification_read(
+    id: int,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Marks a single notification owned by the authenticated user as read."""
+    updated = await conn.fetchval(
+        "UPDATE notifications SET is_read = TRUE WHERE id = $1 AND user_id = $2 RETURNING id",
+        id,
+        current_user["id"],
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
     return {"status": "success", "id": id}
 
 
 @app.post("/api/notifications/mark-all-read", tags=["Notifications"])
-async def mark_all_notifications_read(user_id: int, conn=Depends(get_db)):
-    """Marks all notifications for a user as read."""
-    await conn.execute("UPDATE notifications SET is_read = TRUE WHERE user_id = $1", user_id)
-    return {"status": "success", "user_id": user_id}
+async def mark_all_notifications_read(
+    user_id: Optional[int] = None,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Marks all notifications for the authenticated user as read."""
+    target_user_id = current_user["id"]
+    await conn.execute("UPDATE notifications SET is_read = TRUE WHERE user_id = $1", target_user_id)
+    return {"status": "success", "user_id": target_user_id}
 
 
 @app.get("/api/notifications/active-expiry-check", tags=["Notifications"])
-async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
+async def check_active_session_expiry(
+    user_id: Optional[int] = None,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
     """
-    Checks if user currently has:
+    Checks if the authenticated user currently has:
     1) A session that just completed within the last 10 minutes (4-loop chime: SESSION IS NOW OVER)
     2) An active confirmed booking ending in <= 15 minutes today (3-loop chime: REBOOK OR VACATE)
     """
+    target_user_id = current_user["id"]
     # 1. Check for just-completed session
     ended_row = await conn.fetchrow(
         """
@@ -1897,13 +2233,13 @@ async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
         JOIN session_types st ON b.session_type_id = st.id
         WHERE b.user_id = $1
           AND b.status = 'Confirmed'
-          AND b.booking_date = CURRENT_DATE
-          AND LOCALTIMESTAMP >= (b.booking_date + b.end_time)
-          AND (LOCALTIMESTAMP - (b.booking_date + b.end_time)) <= INTERVAL '10 minutes'
+          AND b.booking_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+          AND (now() AT TIME ZONE 'Asia/Kolkata') >= (b.booking_date + b.end_time)
+          AND ((now() AT TIME ZONE 'Asia/Kolkata') - (b.booking_date + b.end_time)) <= INTERVAL '10 minutes'
         ORDER BY b.end_time DESC
         LIMIT 1
         """,
-        user_id,
+        target_user_id,
     )
     if ended_row:
         end_time_str = str(ended_row["end_time"])[:5]
@@ -1916,7 +2252,7 @@ async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
             "end_time": end_time_str,
             "title": "🛑 SESSION IS NOW OVER // PLEASE VACATE",
             "message": (
-                f"Your 1-hour rehearsal slot in {ended_row['room_name']} ended at {end_time_str}. "
+                f"Your {ended_row['session_name']} slot ended at {end_time_str}. "
                 "The session is now officially over. Please pack up all instruments and vacate the room for the next band."
             ),
             "action_type": "session_over",
@@ -1933,13 +2269,13 @@ async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
         JOIN session_types st ON b.session_type_id = st.id
         WHERE b.user_id = $1
           AND b.status = 'Confirmed'
-          AND b.booking_date = CURRENT_DATE
-          AND (b.booking_date + b.end_time) > LOCALTIMESTAMP
-          AND ((b.booking_date + b.end_time) - LOCALTIMESTAMP) <= INTERVAL '15 minutes'
+          AND b.booking_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+          AND (b.booking_date + b.end_time) > (now() AT TIME ZONE 'Asia/Kolkata')
+          AND ((b.booking_date + b.end_time) - (now() AT TIME ZONE 'Asia/Kolkata')) <= INTERVAL '15 minutes'
         ORDER BY b.end_time ASC
         LIMIT 1
         """,
-        user_id,
+        target_user_id,
     )
     if not row:
         return {"has_expiring_session": False, "has_ended_session": False}
@@ -1954,7 +2290,7 @@ async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
         "end_time": end_time_str,
         "title": "⚠️ 15 MINS REMAINING // REBOOK OR VACATE",
         "message": (
-            f"Your rehearsal slot in {row['room_name']} ends at {end_time_str}. "
+            f"Your {row['session_name']} slot ends at {end_time_str}. "
             "Please either rebook an available upcoming slot or prepare to vacate the room."
         ),
         "action_type": "rebook_or_vacate",
@@ -1963,12 +2299,16 @@ async def check_active_session_expiry(user_id: int, conn=Depends(get_db)):
 
 
 @app.post("/api/notifications/simulate-expiry-warning", tags=["Notifications"])
-async def simulate_expiry_warning(user_id: int = 3, conn=Depends(get_db)):
-    """
-    Triggers / simulates the 15-minute slot expiry warning on demand:
-    Stores the notification in PostgreSQL and calls notifier.send_session_expiry_warning.
-    """
-    user = await conn.fetchrow("SELECT id, name, email, push_token FROM users WHERE id = $1", user_id)
+async def simulate_expiry_warning(
+    user_id: Optional[int] = None,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Dev/admin-only endpoint to simulate a 15-minute slot expiry warning."""
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=404, detail="Not found")
+    target_user_id = user_id if user_id is not None else current_user["id"]
+    user = await conn.fetchrow("SELECT id, name, email, push_token FROM users WHERE id = $1", target_user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -1981,7 +2321,7 @@ async def simulate_expiry_warning(user_id: int = 3, conn=Depends(get_db)):
         ORDER BY b.booking_date DESC, b.start_time DESC
         LIMIT 1
         """,
-        user_id,
+        target_user_id,
     )
 
     booking_id = latest_booking["id"] if latest_booking else 999
@@ -2001,7 +2341,7 @@ async def simulate_expiry_warning(user_id: int = 3, conn=Depends(get_db)):
         VALUES ($1, $2, $3, $4, 'warning', 'IN_APP', 'rebook_or_vacate')
         RETURNING id
         """,
-        user_id,
+        target_user_id,
         booking_id,
         title,
         message,
@@ -2042,12 +2382,16 @@ async def simulate_expiry_warning(user_id: int = 3, conn=Depends(get_db)):
 
 
 @app.post("/api/notifications/simulate-session-over", tags=["Notifications"])
-async def simulate_session_over(user_id: int = 3, conn=Depends(get_db)):
-    """
-    Triggers / simulates the session over alert on demand:
-    Loops Google AI Studio chime 4 times, stores alert in PostgreSQL, and dispatches Celery task.
-    """
-    user = await conn.fetchrow("SELECT id, name, email, push_token FROM users WHERE id = $1", user_id)
+async def simulate_session_over(
+    user_id: Optional[int] = None,
+    conn=Depends(get_db),
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Dev/admin-only endpoint to simulate the session-over alert."""
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=404, detail="Not found")
+    target_user_id = user_id if user_id is not None else current_user["id"]
+    user = await conn.fetchrow("SELECT id, name, email, push_token FROM users WHERE id = $1", target_user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -2060,7 +2404,7 @@ async def simulate_session_over(user_id: int = 3, conn=Depends(get_db)):
         ORDER BY b.booking_date DESC, b.start_time DESC
         LIMIT 1
         """,
-        user_id,
+        target_user_id,
     )
 
     booking_id = latest_booking["id"] if latest_booking else 999
@@ -2080,7 +2424,7 @@ async def simulate_session_over(user_id: int = 3, conn=Depends(get_db)):
         VALUES ($1, $2, $3, $4, 'alert', 'IN_APP', 'session_over')
         RETURNING id
         """,
-        user_id,
+        target_user_id,
         booking_id,
         title,
         message,

@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 import { api, BookingResponse } from '../api/client';
 import { useStore } from '../store/useStore';
+import { getLocalDateString, formatTime12h } from '../utils/date';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { RockTextureOverlay } from '../components/RockTextureOverlay';
 import { LightningSvg } from '../components/LightningSvg';
+import { SkeletonCard } from '../components/SkeletonCard';
 
 interface BookingsListScreenProps {
   onNavigateToWizard: () => void;
@@ -27,10 +29,13 @@ export const BookingsListScreen: React.FC<BookingsListScreenProps> = ({ onNaviga
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
+  const [showPast, setShowPast] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const quotaAnim = useRef(new Animated.Value(0)).current;
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateString();
   const activeTodayCount = userBookings.filter(
     (b) => b.booking_date === todayStr && b.status !== 'Cancelled'
   ).length;
@@ -46,47 +51,165 @@ export const BookingsListScreen: React.FC<BookingsListScreenProps> = ({ onNaviga
 
   const fetchBookings = useCallback(async () => {
     try {
-      const data = await api.getUserBookings(currentUser.id);
+      setLoadError(null);
+      const data = await api.getUserBookings();
       setUserBookings(data);
-    } catch (err) {
-      console.error('Failed to fetch bookings:', err);
+    } catch (err: any) {
+      setLoadError(err.response?.data?.detail || 'Could not load your bookings. Pull down to retry.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [currentUser.id, setUserBookings]);
+  }, [setUserBookings]);
 
   useEffect(() => {
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleCancelBooking = (booking: BookingResponse) => {
-    Alert.alert(
-      'Cancel Reservation',
-      `Are you sure you want to cancel booking #${booking.id} (${booking.session_name})? This slot will immediately become available to other club members.`,
-      [
-        { text: 'Keep Reservation', style: 'cancel' },
-        {
-          text: 'Confirm Cancellation',
-          style: 'destructive',
-          onPress: async () => {
-            setCancellingId(booking.id);
-            try {
-              await api.cancelBooking(booking.id);
-              showNotification({
-                title: 'RESERVATION CANCELLED',
-                message: `Booking #${booking.id} was successfully cancelled.`,
-                type: 'warning',
-              });
-              fetchBookings();
-            } catch (err: any) {
-              Alert.alert('Cancellation Error', err.response?.data?.detail || 'Failed to cancel booking.');
-            } finally {
-              setCancellingId(null);
-            }
-          },
-        },
-      ]
+  const upcomingBookings = userBookings.filter(
+    (b) => b.status === 'Confirmed' && b.booking_date >= todayStr
+  );
+  const pastBookings = userBookings.filter(
+    (b) => b.status !== 'Confirmed' || b.booking_date < todayStr
+  );
+
+  const performCancelBooking = async (booking: BookingResponse) => {
+    setCancellingId(booking.id);
+    try {
+      await api.cancelBooking(booking.id);
+      setConfirmCancelId(null);
+      showNotification({
+        title: 'RESERVATION CANCELLED',
+        message: `Booking #${booking.id} was cancelled and the slot is now open.`,
+        type: 'warning',
+      });
+      fetchBookings();
+    } catch (err: any) {
+      setLoadError(err.response?.data?.detail || 'Failed to cancel booking.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const renderBookingCard = (b: BookingResponse) => {
+    const isCancelled = b.status === 'Cancelled';
+    const isConfirmed = b.status === 'Confirmed';
+    const isConfirming = confirmCancelId === b.id;
+
+    return (
+      <View key={b.id} style={[styles.bookingCard, isCancelled && styles.cancelledCard]}>
+        <RockTextureOverlay pattern="mesh" opacity={isConfirmed ? 0.06 : 0.03} />
+
+        <View style={styles.cardHeader}>
+          <View>
+            <Text style={styles.bookingId}>PASS #{b.id}</Text>
+            <Text style={styles.bookingSessionTitle}>{b.session_name.toUpperCase()}</Text>
+          </View>
+
+          <View
+            style={[
+              styles.statusBadge,
+              isConfirmed && styles.confirmedBadge,
+              isCancelled && styles.cancelledBadge,
+            ]}
+          >
+            {isConfirmed && <LightningSvg color="#FFFFFF" size={10} style={{ marginRight: 4 }} />}
+            <Text
+              style={[
+                styles.statusText,
+                isConfirmed && styles.confirmedText,
+                isCancelled && styles.cancelledText,
+              ]}
+            >
+              {isConfirmed ? '★ ALL ACCESS PASS' : b.status.toUpperCase()}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.detailsGrid}>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>SESSION:</Text>
+            <Text style={styles.detailVal}>{b.session_name}</Text>
+          </View>
+          {b.practice_mode ? (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>
+                {(b.session_name || '').toUpperCase().includes('MEETING') ? 'CONTEXT:' : 'MODE:'}
+              </Text>
+              <Text style={styles.detailVal}>{b.practice_mode}</Text>
+            </View>
+          ) : null}
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>DATE:</Text>
+            <Text style={styles.detailVal}>{b.booking_date}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>WINDOW:</Text>
+            <Text style={styles.detailVal}>
+              {formatTime12h(b.start_time)}-{formatTime12h(b.end_time)}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>
+              {(b.session_name || '').toUpperCase().includes('MEETING') ? 'PARTICIPANTS:' : 'PEOPLE PLAYING:'}
+            </Text>
+            <Text style={styles.detailVal}>
+              {b.participant_count} {b.participant_count === 1 ? 'Person' : 'People'}
+            </Text>
+          </View>
+          {isConfirmed && b.google_calendar_event_id ? (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>GOOGLE CALENDAR:</Text>
+              <Text style={styles.calSyncedText}>✓ SYNCED</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {isConfirmed && !isConfirming && (
+          <AnimatedPressable
+            style={styles.cancelBtn}
+            onPress={() => setConfirmCancelId(b.id)}
+            disabled={cancellingId === b.id}
+            scaleTo={0.97}
+            accessibilityRole="button"
+            accessibilityLabel={`Cancel reservation for ${b.session_name}`}
+          >
+            <Text style={styles.cancelBtnText}>CANCEL RESERVATION</Text>
+          </AnimatedPressable>
+        )}
+
+        {isConfirmed && isConfirming && (
+          <View style={styles.confirmRow}>
+            <AnimatedPressable
+              style={styles.keepBtn}
+              onPress={() => setConfirmCancelId(null)}
+              disabled={cancellingId === b.id}
+              containerStyle={{ flex: 1 }}
+              scaleTo={0.97}
+              accessibilityRole="button"
+              accessibilityLabel="Keep pass"
+            >
+              <Text style={styles.keepBtnText}>KEEP PASS</Text>
+            </AnimatedPressable>
+            <AnimatedPressable
+              style={styles.confirmCancelBtn}
+              onPress={() => performCancelBooking(b)}
+              disabled={cancellingId === b.id}
+              containerStyle={{ flex: 1 }}
+              scaleTo={0.97}
+              accessibilityRole="button"
+              accessibilityLabel="Confirm cancellation"
+              accessibilityState={{ busy: cancellingId === b.id }}
+            >
+              {cancellingId === b.id ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.cancelBtnText}>CONFIRM CANCEL</Text>
+              )}
+            </AnimatedPressable>
+          </View>
+        )}
+      </View>
     );
   };
 
@@ -145,9 +268,15 @@ export const BookingsListScreen: React.FC<BookingsListScreenProps> = ({ onNaviga
       </View>
 
       {/* Bookings List */}
+      {loadError && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{loadError}</Text>
+        </View>
+      )}
       {loading && !refreshing ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#00E5FF" />
+        <View>
+          <SkeletonCard height={156} lines={4} />
+          <SkeletonCard height={156} lines={4} />
         </View>
       ) : userBookings.length === 0 ? (
         <View style={styles.emptyBox}>
@@ -163,90 +292,43 @@ export const BookingsListScreen: React.FC<BookingsListScreenProps> = ({ onNaviga
           </AnimatedPressable>
         </View>
       ) : (
-        userBookings.map((b) => {
-          const isCancelled = b.status === 'Cancelled';
-          const isConfirmed = b.status === 'Confirmed';
-
-          return (
-            <View key={b.id} style={[styles.bookingCard, isCancelled && styles.cancelledCard]}>
-              <RockTextureOverlay pattern="mesh" opacity={isConfirmed ? 0.06 : 0.03} />
-
-              <View style={styles.cardHeader}>
-                <View>
-                  <Text style={styles.bookingId}>PASS #{b.id}</Text>
-                  <Text style={styles.bookingSessionTitle}>{b.session_name.toUpperCase()}</Text>
+        <>
+          {upcomingBookings.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>NO UPCOMING PASSES</Text>
+              <Text style={styles.emptyText}>
+                You have no upcoming rehearsal slots booked right now.
+              </Text>
+              <AnimatedPressable style={styles.bookEmptyBtn} onPress={onNavigateToWizard} scaleTo={0.96}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <LightningSvg color="#0D0D10" size={14} style={{ marginRight: 6 }} />
+                  <Text style={styles.bookEmptyBtnText}>BOOK REHEARSAL SLOT</Text>
                 </View>
-
-                <View
-                  style={[
-                    styles.statusBadge,
-                    isConfirmed && styles.confirmedBadge,
-                    isCancelled && styles.cancelledBadge,
-                  ]}
-                >
-                  {isConfirmed && <LightningSvg color="#FFFFFF" size={10} style={{ marginRight: 4 }} />}
-                  <Text
-                    style={[
-                      styles.statusText,
-                      isConfirmed && styles.confirmedText,
-                      isCancelled && styles.cancelledText,
-                    ]}
-                  >
-                    {isConfirmed ? '★ ALL ACCESS PASS' : b.status.toUpperCase()}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.detailsGrid}>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>ROOM // SESSION:</Text>
-                  <Text style={styles.detailVal}>{b.session_name}</Text>
-                </View>
-                {b.practice_mode ? (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>
-                      {(b.session_name || '').toUpperCase().includes('MEETING') ? 'CONTEXT:' : 'MODE:'}
-                    </Text>
-                    <Text style={styles.detailVal}>{b.practice_mode}</Text>
-                  </View>
-                ) : null}
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>DATE:</Text>
-                  <Text style={styles.detailVal}>{b.booking_date}</Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>WINDOW:</Text>
-                  <Text style={styles.detailVal}>
-                    {b.start_time} - {b.end_time}
-                  </Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>
-                    {(b.session_name || '').toUpperCase().includes('MEETING') ? 'PARTICIPANTS:' : 'PEOPLE PLAYING:'}
-                  </Text>
-                  <Text style={styles.detailVal}>
-                    {b.participant_count} {b.participant_count === 1 ? 'Person' : 'People'}
-                  </Text>
-                </View>
-              </View>
-
-              {isConfirmed && (
-                <AnimatedPressable
-                  style={styles.cancelBtn}
-                  onPress={() => handleCancelBooking(b)}
-                  disabled={cancellingId === b.id}
-                  scaleTo={0.97}
-                >
-                  {cancellingId === b.id ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.cancelBtnText}>CANCEL RESERVATION</Text>
-                  )}
-                </AnimatedPressable>
-              )}
+              </AnimatedPressable>
             </View>
-          );
-        })
+          ) : (
+            <>
+              <Text style={styles.groupHeading}>UPCOMING ({upcomingBookings.length})</Text>
+              {upcomingBookings.map(renderBookingCard)}
+            </>
+          )}
+
+          {pastBookings.length > 0 && (
+            <View style={styles.pastSection}>
+              <TouchableOpacity
+                style={styles.pastToggle}
+                onPress={() => setShowPast(!showPast)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.groupHeading}>
+                  PAST & CANCELLED ({pastBookings.length})
+                </Text>
+                <Text style={styles.pastToggleText}>{showPast ? 'HIDE ▲' : 'SHOW ▼'}</Text>
+              </TouchableOpacity>
+              {showPast && pastBookings.map(renderBookingCard)}
+            </View>
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -275,7 +357,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   headerTitle: {
@@ -285,7 +367,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
   },
   quotaBanner: {
@@ -469,6 +551,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  calSyncedText: {
+    color: '#B0DA30',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
   cancelBtn: {
     borderWidth: 1.5,
     borderColor: '#7D1D22',
@@ -482,5 +570,70 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.8,
+  },
+  errorBanner: {
+    backgroundColor: '#2E060A',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 14,
+  },
+  errorBannerText: {
+    color: '#FF8A8A',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  groupHeading: {
+    color: '#9E9891',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    marginBottom: 10,
+    fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
+  },
+  pastSection: {
+    marginTop: 8,
+  },
+  pastToggle: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#27272A',
+    marginBottom: 4,
+  },
+  pastToggleText: {
+    color: '#B0DA30',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  keepBtn: {
+    borderWidth: 1.5,
+    borderColor: '#3F3F4F',
+    backgroundColor: '#1E1E28',
+    paddingVertical: 10,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  keepBtnText: {
+    color: '#EFECE6',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  confirmCancelBtn: {
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    backgroundColor: '#991B1B',
+    paddingVertical: 10,
+    borderRadius: 6,
+    alignItems: 'center',
   },
 });

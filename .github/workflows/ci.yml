@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: saraang_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d saraang_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/saraang_db
+      REDIS_URL: redis://localhost:6379/0
+      APP_ENV: development
+      JWT_SECRET_KEY: ci-test-jwt-secret-key-not-for-production
+      GOOGLE_CLIENT_IDS: ci-test-client.apps.googleusercontent.com
+      CAMPUS_TIMEZONE: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Apply schema & versioned migrations
+        run: |
+          python -c "
+          import asyncio, asyncpg, pathlib
+          async def init():
+              conn = await asyncpg.connect('postgresql://postgres:postgres@localhost:5432/saraang_db')
+              await conn.execute(pathlib.Path('sql/01_schema.sql').read_text())
+              await conn.execute(pathlib.Path('sql/02_seed.sql').read_text())
+              for f in sorted(pathlib.Path('backend/migrations').glob('*.sql')):
+                  await conn.execute(f.read_text())
+              await conn.close()
+          asyncio.run(init())
+          "
+      - name: Run backend test suite
+        working-directory: backend
+        run: pytest tests/test_ai_engine.py tests/test_m1_auth.py tests/test_m3_admin.py tests/test_m4_notifier.py tests/test_m5_booking_smoke.py tests/test_calendar.py tests/test_edge_cases.py -v
+
+  frontend-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: frontend
+        run: npx tsc --noEmit

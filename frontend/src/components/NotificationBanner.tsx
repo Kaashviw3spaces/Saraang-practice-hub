@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform } from 'react-native';
+import { CheckCircle2, AlertTriangle, OctagonAlert, Info, X } from 'lucide-react-native';
 import { useStore } from '../store/useStore';
 
 export const NotificationBanner: React.FC = () => {
   const { activeNotification, dismissNotification } = useStore();
-  const slideAnim = React.useRef(new Animated.Value(-100)).current;
+  const slideAnim = React.useRef(new Animated.Value(-120)).current;
 
   useEffect(() => {
     if (activeNotification) {
@@ -14,52 +15,80 @@ export const NotificationBanner: React.FC = () => {
         bounciness: 4,
       }).start();
 
-      // Auto dismiss after 8 seconds
       const timer = setTimeout(() => {
         dismiss();
       }, 8000);
       return () => clearTimeout(timer);
     } else {
-      slideAnim.setValue(-100);
+      slideAnim.setValue(-120);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeNotification]);
 
   const dismiss = () => {
     Animated.timing(slideAnim, {
-      toValue: -100,
-      duration: 250,
+      toValue: -120,
+      duration: 220,
       useNativeDriver: true,
     }).start(() => dismissNotification());
   };
 
   if (!activeNotification) return null;
 
-  const isAlert = activeNotification.type === 'alert';
-  const isWarning = activeNotification.type === 'warning';
+  const type = activeNotification.type;
+  const isSuccess = type === 'success';
+  const isWarning = type === 'warning';
+  const isAlert = type === 'alert';
+
+  const accentColor = isAlert
+    ? '#EF4444'
+    : isWarning
+    ? '#F59E0B'
+    : isSuccess
+    ? '#B0DA30'
+    : '#60A5FA';
+
+  const bgColor = isAlert
+    ? '#26090C'
+    : isWarning
+    ? '#1F1707'
+    : isSuccess
+    ? '#121C09'
+    : '#121926';
+
+  const actionTextColor = isAlert ? '#FFFFFF' : '#121212';
+
+  const renderIcon = () => {
+    if (isAlert) return <OctagonAlert color={accentColor} size={20} strokeWidth={2.4} />;
+    if (isWarning) return <AlertTriangle color={accentColor} size={20} strokeWidth={2.4} />;
+    if (isSuccess) return <CheckCircle2 color={accentColor} size={20} strokeWidth={2.4} />;
+    return <Info color={accentColor} size={20} strokeWidth={2.4} />;
+  };
 
   return (
     <Animated.View
       style={[
         styles.container,
-        { transform: [{ translateY: slideAnim }] },
-        isWarning && styles.warningContainer,
-        isAlert && styles.alertContainer,
+        {
+          transform: [{ translateY: slideAnim }],
+          backgroundColor: bgColor,
+          borderColor: accentColor,
+          shadowColor: accentColor,
+        },
       ]}
     >
-      <TouchableOpacity activeOpacity={0.9} onPress={dismiss} style={styles.content}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>{isAlert ? '🛑' : isWarning ? '⚠️' : '🚀'}</Text>
-        </View>
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={dismiss}
+        style={styles.content}
+        accessibilityRole="alert"
+        accessibilityLabel={`${activeNotification.title}. ${activeNotification.message}`}
+      >
+        <View style={styles.iconContainer}>{renderIcon()}</View>
 
         <View style={styles.textContainer}>
           <View style={styles.titleRow}>
-            <Text
-              style={[
-                styles.title,
-                isWarning && styles.warningTitle,
-                isAlert && styles.alertTitle,
-              ]}
-            >
+            <Text style={[styles.title, { color: accentColor }]} numberOfLines={1}>
               {activeNotification.title}
             </Text>
             <Text style={styles.timeText}>{activeNotification.timestamp}</Text>
@@ -68,25 +97,31 @@ export const NotificationBanner: React.FC = () => {
 
           {activeNotification.actionText && (
             <TouchableOpacity
-              style={[styles.actionBtn, isAlert && styles.alertActionBtn]}
+              style={[styles.actionBtn, { backgroundColor: isAlert ? '#DC2626' : accentColor }]}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={activeNotification.actionText}
               onPress={() => {
                 const action = activeNotification.onAction;
                 dismiss();
-                if (action) {
-                  action();
-                }
+                if (action) action();
               }}
             >
-              <Text style={[styles.actionBtnText, isAlert && styles.alertActionBtnText]}>
+              <Text style={[styles.actionBtnText, { color: actionTextColor }]}>
                 {activeNotification.actionText}
               </Text>
             </TouchableOpacity>
           )}
         </View>
 
-        <TouchableOpacity onPress={dismiss} style={styles.closeBtn}>
-          <Text style={styles.closeText}>✕</Text>
+        <TouchableOpacity
+          onPress={dismiss}
+          style={styles.closeBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss notification"
+        >
+          <X color="#A1A1AA" size={16} strokeWidth={2.5} />
         </TouchableOpacity>
       </TouchableOpacity>
     </Animated.View>
@@ -96,41 +131,25 @@ export const NotificationBanner: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 50,
+    top: Platform.OS === 'web' ? 16 : 54,
     left: 16,
     right: 16,
     zIndex: 9999,
-    backgroundColor: '#15151A',
     borderWidth: 1.5,
-    borderColor: '#7D1D22',
-    borderRadius: 8,
-    shadowColor: '#7D1D22',
+    borderRadius: 10,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
     elevation: 10,
-  },
-  warningContainer: {
-    borderColor: '#82191F',
-    backgroundColor: '#240C10',
-  },
-  alertContainer: {
-    borderColor: '#EF4444',
-    backgroundColor: '#2E060A',
-    shadowColor: '#EF4444',
-    shadowOpacity: 0.8,
-    shadowRadius: 16,
   },
   content: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     padding: 14,
   },
   iconContainer: {
-    marginRight: 12,
-  },
-  icon: {
-    fontSize: 20,
+    marginRight: 11,
+    marginTop: 1,
   },
   textContainer: {
     flex: 1,
@@ -138,66 +157,42 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 4,
   },
   title: {
-    color: '#F6F2EB',
+    flex: 1,
     fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 0.9,
+    letterSpacing: 0.8,
     fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' }),
-  },
-  warningTitle: {
-    color: '#F6F2EB',
-  },
-  alertTitle: {
-    color: '#FF6B6B',
   },
   timeText: {
-    color: '#9E9891',
+    color: '#A1A1AA',
     fontSize: 10,
-    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' }),
+    fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
   },
   message: {
-    color: '#9E9891',
+    color: '#E4E4E7',
     fontSize: 12,
-    lineHeight: 16,
-    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' }),
+    lineHeight: 17,
   },
   closeBtn: {
-    padding: 6,
-    marginLeft: 8,
-  },
-  closeText: {
-    color: '#9E9891',
-    fontSize: 14,
-    fontWeight: '800',
+    padding: 4,
+    marginLeft: 6,
   },
   actionBtn: {
-    marginTop: 8,
+    marginTop: 10,
     alignSelf: 'flex-start',
-    backgroundColor: '#EF4444',
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 4,
-  },
-  alertActionBtn: {
-    backgroundColor: '#DC2626',
-    borderWidth: 1,
-    borderColor: '#EF4444',
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 5,
   },
   actionBtnText: {
-    color: '#121212',
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
-    fontFamily: Platform.select({
-      web: '"Space Mono", monospace',
-      default: 'monospace',
-    }),
-  },
-  alertActionBtnText: {
-    color: '#FFFFFF',
+    fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
   },
 });

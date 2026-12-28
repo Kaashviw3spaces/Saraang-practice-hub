@@ -10,9 +10,15 @@ import {
   Animated,
   Easing,
   LayoutChangeEvent,
+  ActivityIndicator,
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import { useFonts } from 'expo-font';
+import { Anton_400Regular } from '@expo-google-fonts/anton';
+import { Oswald_600SemiBold, Oswald_700Bold } from '@expo-google-fonts/oswald';
+import { SpaceMono_400Regular, SpaceMono_700Bold } from '@expo-google-fonts/space-mono';
+import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { api } from './src/api/client';
 import { useStore } from './src/store/useStore';
 import { NotificationBanner } from './src/components/NotificationBanner';
@@ -20,6 +26,8 @@ import { DashboardScreen } from './src/screens/DashboardScreen';
 import { BookingWizardScreen } from './src/screens/BookingWizardScreen';
 import { BookingsListScreen } from './src/screens/BookingsListScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
+import { AdminScreen } from './src/screens/AdminScreen';
 import { AnimatedPressable } from './src/components/AnimatedPressable';
 import { LightningSvg } from './src/components/LightningSvg';
 import { PunkRansomLogo } from './src/components/PunkRansomLogo';
@@ -37,7 +45,6 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   }
 }
 
-// Configure foreground notification presentation handler
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -46,7 +53,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-type Tab = 'dashboard' | 'booking' | 'bookings' | 'profile';
+type Tab = 'dashboard' | 'booking' | 'bookings' | 'profile' | 'admin';
 
 const getTabIndicatorIndex = (tab: Tab): number => {
   if (tab === 'dashboard' || tab === 'booking') return 0;
@@ -55,13 +62,90 @@ const getTabIndicatorIndex = (tab: Tab): number => {
 };
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    Anton: Anton_400Regular,
+    Oswald: Oswald_700Bold,
+    Oswald_600SemiBold,
+    'Space Mono': SpaceMono_700Bold,
+    SpaceMono_400Regular,
+    'JetBrains Mono': JetBrainsMono_700Bold,
+    JetBrainsMono_400Regular,
+  });
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [barWidth, setBarWidth] = useState(0);
-  const { currentUser, showNotification, setWizardStep } = useStore();
+  const {
+    currentUser,
+    showNotification,
+    setWizardStep,
+    isAuthenticated,
+    isHydratingAuth,
+    hydrateSession,
+  } = useStore();
 
   const tabIndicatorAnim = useRef(new Animated.Value(0)).current;
   const screenFade = useRef(new Animated.Value(1)).current;
   const screenSlide = useRef(new Animated.Value(0)).current;
+
+  // Restore saved Google session from secure storage on app startup
+  useEffect(() => {
+    hydrateSession();
+  }, [hydrateSession]);
+
+  // Handle Google Calendar OAuth ?code=... return on Web (runs after auth hydration)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (isHydratingAuth || !isAuthenticated) return;
+
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('code') && !params.has('error')) return;
+
+    const code = params.get('code');
+    const returnedState = params.get('state');
+    const oauthErr = params.get('error');
+    const savedState = window.sessionStorage.getItem('saraang_cal_oauth_state');
+    window.sessionStorage.removeItem('saraang_cal_oauth_state');
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+
+    if (oauthErr) {
+      showNotification({
+        title: 'CALENDAR CANCELLED',
+        message: 'Google Calendar permission was not granted.',
+        type: 'warning',
+      });
+      setActiveTab('profile');
+      return;
+    }
+
+    if (savedState && returnedState !== savedState) {
+      showNotification({
+        title: 'SECURITY CHECK FAILED',
+        message: 'Calendar state mismatch. Please try connecting again.',
+        type: 'warning',
+      });
+      return;
+    }
+
+    if (code) {
+      api
+        .connectGoogleCalendar(code, window.location.origin)
+        .then((res) => {
+          showNotification({
+            title: 'GOOGLE CALENDAR CONNECTED',
+            message: `Synced ${res.synced_existing_bookings} upcoming booking(s). New bookings sync automatically!`,
+            type: 'success',
+          });
+          setActiveTab('profile');
+        })
+        .catch((err: any) => {
+          showNotification({
+            title: 'CALENDAR SYNC ERROR',
+            message: err.response?.data?.detail || 'Could not finish connecting Google Calendar.',
+            type: 'warning',
+          });
+          setActiveTab('profile');
+        });
+    }
+  }, [isHydratingAuth, isAuthenticated, showNotification]);
 
   const switchTab = (tab: Tab) => {
     const targetIdx = getTabIndicatorIndex(tab);
@@ -102,35 +186,29 @@ export default function App() {
     }).start();
   }, [activeTab, tabIndicatorAnim]);
 
-  // Push Notification Listeners
+  // Register real push token and listeners only after user is signed in
   useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
+
     async function registerForPushNotificationsAsync() {
       if (Platform.OS === 'web') return;
+      if (!Device.isDevice) return;
 
-      if (Device.isDevice) {
-        const { status: existingStatus } = await Notifications.getPermissionsAsync();
-        let finalStatus = existingStatus;
+      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
 
-        if (existingStatus !== 'granted') {
-          const { status } = await Notifications.requestPermissionsAsync();
-          finalStatus = status;
-        }
+      if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
 
-        if (finalStatus !== 'granted') {
-          console.log('Failed to get push token for push notification!');
-          return;
-        }
+      if (finalStatus !== 'granted') return;
 
-        try {
-          const tokenData = await Notifications.getExpoPushTokenAsync();
-          const token = tokenData.data;
-          console.log('FCM / Expo Push Token:', token);
-
-          // Save the device's FCM push token to the backend
-          await api.registerPushToken(currentUser.id, token);
-        } catch (error) {
-          console.error('Error fetching push token:', error);
-        }
+      try {
+        const tokenData = await Notifications.getExpoPushTokenAsync();
+        await api.registerPushToken(tokenData.data);
+      } catch (error) {
+        console.warn('Could not register push token:', error);
       }
     }
 
@@ -147,42 +225,44 @@ export default function App() {
       showNotification({
         title,
         message: body,
-        type: isSessionOver ? 'alert' : (isExpiryWarning || title.includes('WARNING') || title.includes('ALERT') ? 'warning' : 'info'),
-        soundLoops: isSessionOver ? 4 : (isExpiryWarning ? 3 : undefined),
-        actionText: isSessionOver ? 'BOOK NEXT SESSION →' : (isExpiryWarning ? 'REBOOK NEXT SLOT →' : undefined),
-        onAction: (isSessionOver || isExpiryWarning)
-          ? () => {
-              setWizardStep(1);
-              switchTab('booking');
-            }
-          : undefined,
+        type: isSessionOver ? 'alert' : isExpiryWarning || title.includes('WARNING') || title.includes('ALERT') ? 'warning' : 'info',
+        soundLoops: isSessionOver ? 4 : isExpiryWarning ? 3 : undefined,
+        actionText: isSessionOver ? 'BOOK NEXT SESSION →' : isExpiryWarning ? 'REBOOK NEXT SLOT →' : undefined,
+        onAction:
+          isSessionOver || isExpiryWarning
+            ? () => {
+                setWizardStep(1);
+                switchTab('booking');
+              }
+            : undefined,
       });
     });
 
     return () => {
       notificationListener.remove();
     };
-  }, [currentUser.id, showNotification, setWizardStep]);
+  }, [isAuthenticated, currentUser?.id, showNotification, setWizardStep]);
 
-  // Periodic check for active sessions reaching the 15-minute expiry or session-over mark
+  // Poll for 15-min expiry and session-over alerts only while authenticated
   useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
+
     let isCancelled = false;
     const alertedExpiringBookings = new Set<number>();
     const alertedOverBookings = new Set<number>();
 
     const checkActiveExpiry = async () => {
       try {
-        const res = await api.checkActiveExpiry(currentUser.id);
+        const res = await api.checkActiveExpiry();
         if (isCancelled) return;
 
-        // 1. Session is officially over (4-loop chime)
         if (res.has_ended_session && res.booking_id && !alertedOverBookings.has(res.booking_id)) {
           alertedOverBookings.add(res.booking_id);
           showNotification({
-            title: res.title || '🛑 SESSION IS NOW OVER // PLEASE VACATE',
+            title: res.title || 'SESSION IS NOW OVER // PLEASE VACATE',
             message:
               res.message ||
-              'Your 1-hour rehearsal session has officially ended. Please pack up all instruments and vacate the room for the next band.',
+              'Your rehearsal session has ended. Please pack up and vacate the room for the next band.',
             type: 'alert',
             soundLoops: 4,
             actionText: 'BOOK NEXT SESSION →',
@@ -194,14 +274,13 @@ export default function App() {
           return;
         }
 
-        // 2. 15-Minute Expiry Warning (3-loop chime)
         if (res.has_expiring_session && res.booking_id && !alertedExpiringBookings.has(res.booking_id)) {
           alertedExpiringBookings.add(res.booking_id);
           showNotification({
-            title: res.title || '⚠️ 15 MINS REMAINING // REBOOK OR VACATE',
+            title: res.title || '15 MINS REMAINING // REBOOK OR VACATE',
             message:
               res.message ||
-              'Your rehearsal session ends in 15 minutes. Either rebook another available slot or prepare to vacate the room.',
+              'Your rehearsal session ends in 15 minutes. Rebook an upcoming slot or prepare to vacate.',
             type: 'warning',
             soundLoops: 3,
             actionText: 'REBOOK NEXT SLOT →',
@@ -211,8 +290,8 @@ export default function App() {
             },
           });
         }
-      } catch (err) {
-        // Silently ignore network connectivity errors during polling
+      } catch {
+        // Ignore transient polling failures
       }
     };
 
@@ -222,32 +301,49 @@ export default function App() {
       isCancelled = true;
       clearInterval(interval);
     };
-  }, [currentUser.id, showNotification, setWizardStep]);
+  }, [isAuthenticated, currentUser?.id, showNotification, setWizardStep]);
+
+  if (!fontsLoaded || isHydratingAuth) {
+    return (
+      <SafeAreaView style={styles.loadingArea}>
+        <StatusBar barStyle="light-content" backgroundColor="#0F0F13" />
+        <PunkRansomLogo />
+        <ActivityIndicator size="large" color="#B0DA30" style={{ marginTop: 24 }} />
+        <Text style={styles.loadingText}>Checking your session...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!isAuthenticated || !currentUser) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" backgroundColor="#0F0F13" />
+        <NotificationBanner />
+        <LoginScreen
+          onLoginSuccess={() => {
+            switchTab('dashboard');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#121212" />
-
-      {/* Ultra-Subtle Whispering Textured Background */}
       <RockTextureOverlay opacity={0.03} />
-
-      {/* Global Foreground Notification Banner */}
       <NotificationBanner />
 
-      {/* Gritty Punk Zine Brutalist Header */}
       <View style={styles.header}>
-        {/* Top Header Row: Ransom Logo + Stamped CTA */}
         <View style={styles.headerTopBar}>
-          {/* Wheat-pasted Ransom-Note Logo Cutout */}
           <PunkRansomLogo />
 
-          {/* Book Slot Stamped Action Button */}
           <AnimatedPressable
             style={styles.joinBtn}
-            onPress={() => {
-              switchTab('dashboard');
-            }}
+            onPress={() => switchTab('dashboard')}
             scaleTo={0.96}
+            accessibilityRole="button"
+            accessibilityLabel="Book a rehearsal slot"
           >
             <View style={styles.joinBtnRow}>
               <LightningSvg color="#121212" size={12} style={{ marginRight: 4 }} />
@@ -257,15 +353,18 @@ export default function App() {
         </View>
       </View>
 
-      {/* Navigation Tab Bar: Heavy Condensed Grotesque Typography */}
       <View
         style={styles.tabBar}
+        accessibilityRole="tablist"
         onLayout={(e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width)}
       >
         <TouchableOpacity
           style={styles.tabItem}
           activeOpacity={0.7}
           onPress={() => switchTab('dashboard')}
+          accessibilityRole="tab"
+          accessibilityLabel="Book slot"
+          accessibilityState={{ selected: activeTab === 'dashboard' || activeTab === 'booking' }}
         >
           <Text
             style={[
@@ -281,6 +380,9 @@ export default function App() {
           style={styles.tabItem}
           activeOpacity={0.7}
           onPress={() => switchTab('bookings')}
+          accessibilityRole="tab"
+          accessibilityLabel="My passes"
+          accessibilityState={{ selected: activeTab === 'bookings' }}
         >
           <Text style={[styles.tabText, activeTab === 'bookings' && styles.tabTextActive]}>
             MY PASSES
@@ -291,6 +393,9 @@ export default function App() {
           style={styles.tabItem}
           activeOpacity={0.7}
           onPress={() => switchTab('profile')}
+          accessibilityRole="tab"
+          accessibilityLabel="Profile"
+          accessibilityState={{ selected: activeTab === 'profile' }}
         >
           <Text style={[styles.tabText, activeTab === 'profile' && styles.tabTextActive]}>
             PROFILE
@@ -317,7 +422,6 @@ export default function App() {
         )}
       </View>
 
-      {/* Active Screen Content with Fluid Transitions */}
       <Animated.View
         style={[
           styles.screenContainer,
@@ -328,18 +432,10 @@ export default function App() {
         ]}
       >
         {activeTab === 'dashboard' && (
-          <DashboardScreen
-            onNavigateToBooking={() => {
-              switchTab('booking');
-            }}
-          />
+          <DashboardScreen onNavigateToBooking={() => switchTab('booking')} />
         )}
         {activeTab === 'booking' && (
-          <BookingWizardScreen
-            onBookingSuccess={() => {
-              switchTab('bookings');
-            }}
-          />
+          <BookingWizardScreen onBookingSuccess={() => switchTab('bookings')} />
         )}
         {activeTab === 'bookings' && (
           <BookingsListScreen
@@ -355,7 +451,11 @@ export default function App() {
               setWizardStep(1);
               switchTab('booking');
             }}
+            onNavigateToAdmin={() => switchTab('admin')}
           />
+        )}
+        {activeTab === 'admin' && (
+          <AdminScreen onBack={() => switchTab('profile')} />
         )}
       </Animated.View>
     </SafeAreaView>
@@ -366,6 +466,17 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#121212',
+  },
+  loadingArea: {
+    flex: 1,
+    backgroundColor: '#0F0F13',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    color: '#9E9891',
+    marginTop: 12,
+    fontSize: 13,
   },
   header: {
     backgroundColor: '#121212',
@@ -404,7 +515,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Space Mono", "Oswald", monospace',
-      default: 'monospace',
+      default: 'Oswald',
     }),
   },
   tabBar: {
@@ -427,7 +538,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Oswald", "Anton", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
   },
   tabTextActive: {
@@ -440,7 +551,6 @@ const styles = StyleSheet.create({
     left: 0,
     height: 3.5,
     backgroundColor: '#C93032',
-    borderRadius: 0,
     shadowColor: '#C93032',
     shadowOffset: { width: 0, height: -1 },
     shadowOpacity: 0.9,

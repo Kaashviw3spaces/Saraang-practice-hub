@@ -1,4 +1,4 @@
-"""Production entrypoint. Original application and frontend remain untouched."""
+"""Production entrypoint for Google-only authenticated Saraang API."""
 import os
 from contextlib import asynccontextmanager
 
@@ -7,31 +7,34 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import main
-from email_verification import verification_router
 
 app = main.app
 
 
 @asynccontextmanager
 async def lifespan(app):
-    for name in ("DATABASE_URL", "REDIS_URL", "PUBLIC_API_URL", "SMTP_HOST", "SMTP_FROM", "CORS_ORIGINS", "ALLOWED_HOSTS"):
+    for name in ("DATABASE_URL", "REDIS_URL", "JWT_SECRET_KEY", "GOOGLE_CLIENT_IDS", "CORS_ORIGINS", "ALLOWED_HOSTS"):
         if not os.getenv(name):
             raise RuntimeError(f"Required deployment setting missing: {name}")
-    if not os.environ["PUBLIC_API_URL"].startswith("https://"):
-        raise RuntimeError("PUBLIC_API_URL must use HTTPS")
     async with main.lifespan(app):
         yield
 
 
 app.router.lifespan_context = lifespan
-# Replace only deployment CORS settings; preserve every route and response model.
+
+# Replace development CORS middleware with explicit allowed origins and methods
 app.user_middleware = [m for m in app.user_middleware if m.cls is not CORSMiddleware]
-app.add_middleware(CORSMiddleware,
-                   allow_origins=os.getenv("CORS_ORIGINS", "").split(","),
-                   allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"],
-                   allow_headers=["Content-Type", "Authorization"])
-app.add_middleware(TrustedHostMiddleware,
-                   allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost").split(","))
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost").split(",") if h.strip()],
+)
 
 
 async def transaction_db(request: Request):
@@ -39,8 +42,6 @@ async def transaction_db(request: Request):
         raise HTTPException(503, "Database pool not initialized")
     async with main.db_pool.acquire() as conn:
         if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/bookings"):
-            # Serialize booking mutations across processes before existing checks
-            # execute, closing check-then-insert races without changing the rules.
             async with conn.transaction():
                 await conn.execute("SELECT pg_advisory_xact_lock(73912002)")
                 yield conn
@@ -49,7 +50,6 @@ async def transaction_db(request: Request):
 
 
 app.dependency_overrides[main.get_db] = transaction_db
-app.include_router(verification_router(main.get_db))
 
 
 @app.middleware("http")

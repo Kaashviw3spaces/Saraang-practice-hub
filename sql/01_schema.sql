@@ -14,10 +14,26 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
     phone_number VARCHAR(20), 
+    primary_instrument VARCHAR(100),
+    fun_tags TEXT[],
+    role VARCHAR(50) NOT NULL DEFAULT 'member',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    google_sub VARCHAR(128),
+    avatar_url TEXT,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    email_verified_at TIMESTAMP WITH TIME ZONE,
+    google_calendar_refresh_token_enc TEXT,
+    google_calendar_connected_at TIMESTAMP WITH TIME ZONE,
+    google_calendar_email VARCHAR(150),
     push_token VARCHAR(255),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT check_user_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+    ON users(google_sub) WHERE google_sub IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_email_lower
+    ON users(lower(email));
 
 -- 4. Rooms Table
 -- Stores physical constraints and acoustic thresholds used by the AI engine.
@@ -69,6 +85,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     practice_mode VARCHAR(255) DEFAULT 'Solo Practice',
     participant_count INT NOT NULL DEFAULT 1 CHECK (participant_count > 0),
     status VARCHAR(20) NOT NULL DEFAULT 'Confirmed' CHECK (status IN ('Confirmed', 'Cancelled', 'Completed')),
+    google_calendar_event_id VARCHAR(255),
     
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     

@@ -1,6 +1,17 @@
 import { create } from 'zustand';
-import { LiveSession, SessionType, Instrument, BookingResponse, AcousticCheckResponse } from '../api/client';
+import {
+  api,
+  AuthUser,
+  LiveSession,
+  SessionType,
+  Instrument,
+  BookingResponse,
+  AcousticCheckResponse,
+  setUnauthorizedHandler,
+} from '../api/client';
 import { playNotificationSound } from '../utils/sound';
+import { tokenStorage } from '../utils/tokenStorage';
+import { getLocalDateString } from '../utils/date';
 
 export interface InAppNotification {
   id: string;
@@ -13,16 +24,40 @@ export interface InAppNotification {
   soundLoops?: number;
 }
 
+export interface MemberProfile {
+  id: number;
+  name: string;
+  email: string;
+  phoneNumber?: string | null;
+  primaryInstrument?: string;
+  funTags?: string[];
+  role?: string;
+  avatarUrl?: string | null;
+  isRishihoodVerified?: boolean;
+}
+
+const mapAuthUser = (u: AuthUser): MemberProfile => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  phoneNumber: u.phone_number,
+  primaryInstrument: u.primary_instrument || 'Electric Guitar',
+  funTags: u.fun_tags || [],
+  role: u.role || 'member',
+  avatarUrl: u.avatar_url,
+  isRishihoodVerified: u.is_rishihood_verified,
+});
+
 export interface BookingWizardState {
   step: 1 | 2 | 3;
   selectedSession: SessionType | null;
   practiceMode: string;
   meetingContext: string;
-  bookingDate: string; // YYYY-MM-DD
-  startTime: string;   // HH:MM:00
-  durationMinutes: number; // 60 or 120
+  bookingDate: string;
+  startTime: string;
+  durationMinutes: number;
   participantCount: number;
-  instruments: Record<number, number>; // instrumentId -> quantity
+  instruments: Record<number, number>;
   acousticPreview: AcousticCheckResponse | null;
   isCheckingAcoustics: boolean;
   rejectionModal: {
@@ -33,15 +68,16 @@ export interface BookingWizardState {
 }
 
 interface AppState {
-  // Current Authenticated User
-  currentUser: {
-    id: number;
-    name: string;
-    email: string;
-  };
-  setCurrentUser: (user: { id: number; name: string; email: string }) => void;
+  // Authentication & Session
+  isAuthenticated: boolean;
+  isHydratingAuth: boolean;
+  currentUser: MemberProfile | null;
+  setSession: (user: AuthUser, accessToken: string, refreshToken: string) => Promise<void>;
+  setCurrentUser: (user: MemberProfile) => void;
+  hydrateSession: () => Promise<void>;
+  logout: () => Promise<void>;
 
-  // Live Telemetry (Categorised strictly by Sessions)
+  // Live Telemetry
   liveSessions: LiveSession[];
   setLiveSessions: (sessions: LiveSession[]) => void;
   isLoadingLiveSessions: boolean;
@@ -80,13 +116,79 @@ interface AppState {
   dismissNotification: () => void;
 }
 
-export const useStore = create<AppState>((set, get) => ({
-  currentUser: {
-    id: 3,
-    name: 'Aarav Sharma',
-    email: 'aarav@musicclub.org',
+const createInitialWizard = (): BookingWizardState => ({
+  step: 1,
+  selectedSession: null,
+  practiceMode: 'Solo Practice',
+  meetingContext: '',
+  bookingDate: getLocalDateString(),
+  startTime: '16:00:00',
+  durationMinutes: 60,
+  participantCount: 2,
+  instruments: {},
+  acousticPreview: null,
+  isCheckingAcoustics: false,
+  rejectionModal: {
+    isOpen: false,
+    reason: '',
   },
+});
+
+export const useStore = create<AppState>((set) => ({
+  isAuthenticated: false,
+  isHydratingAuth: true,
+  currentUser: null,
+
+  setSession: async (user, accessToken, refreshToken) => {
+    await tokenStorage.saveTokens(accessToken, refreshToken);
+    set({
+      currentUser: mapAuthUser(user),
+      isAuthenticated: true,
+      isHydratingAuth: false,
+    });
+  },
+
   setCurrentUser: (user) => set({ currentUser: user }),
+
+  hydrateSession: async () => {
+    set({ isHydratingAuth: true });
+    try {
+      const token = await tokenStorage.getAccessToken();
+      if (!token) {
+        set({ isAuthenticated: false, currentUser: null, isHydratingAuth: false });
+        return;
+      }
+      const user = await api.getMe();
+      set({
+        currentUser: mapAuthUser(user),
+        isAuthenticated: true,
+        isHydratingAuth: false,
+      });
+    } catch {
+      await tokenStorage.clearTokens();
+      set({ isAuthenticated: false, currentUser: null, isHydratingAuth: false });
+    }
+  },
+
+  logout: async () => {
+    try {
+      const refreshToken = await tokenStorage.getRefreshToken();
+      const accessToken = await tokenStorage.getAccessToken();
+      if (accessToken) {
+        await api.logout(refreshToken);
+      }
+    } catch {
+      // Clear local session even if server is unreachable
+    } finally {
+      await tokenStorage.clearTokens();
+      set({
+        isAuthenticated: false,
+        currentUser: null,
+        userBookings: [],
+        wizard: createInitialWizard(),
+      });
+    }
+  },
 
   liveSessions: [],
   setLiveSessions: (sessions) => set({ liveSessions: sessions }),
@@ -103,23 +205,7 @@ export const useStore = create<AppState>((set, get) => ({
   isLoadingBookings: false,
   setIsLoadingBookings: (loading) => set({ isLoadingBookings: loading }),
 
-  wizard: {
-    step: 1,
-    selectedSession: null,
-    practiceMode: 'Solo Practice',
-    meetingContext: '',
-    bookingDate: new Date().toISOString().split('T')[0],
-    startTime: '16:00:00',
-    durationMinutes: 60,
-    participantCount: 2,
-    instruments: {},
-    acousticPreview: null,
-    isCheckingAcoustics: false,
-    rejectionModal: {
-      isOpen: false,
-      reason: '',
-    },
-  },
+  wizard: createInitialWizard(),
 
   setWizardStep: (step) =>
     set((state) => ({ wizard: { ...state.wizard, step } })),
@@ -146,7 +232,6 @@ export const useStore = create<AppState>((set, get) => ({
         meetingContext: '',
         participantCount: defaultParticipants,
         step: 2,
-        // Reset instruments on session change to guarantee filter compliance
         instruments: {},
         acousticPreview: null,
       },
@@ -159,7 +244,6 @@ export const useStore = create<AppState>((set, get) => ({
         ...state.wizard,
         practiceMode,
         participantCount: practiceMode.toLowerCase() === 'full band rehearsal' ? 4 : 1,
-        // Reset instruments when mode changes
         instruments: {},
         acousticPreview: null,
       },
@@ -167,10 +251,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   setMeetingContext: (meetingContext) =>
     set((state) => ({
-      wizard: {
-        ...state.wizard,
-        meetingContext,
-      },
+      wizard: { ...state.wizard, meetingContext },
     })),
 
   setBookingDateTime: (date, time, duration) =>
@@ -221,23 +302,7 @@ export const useStore = create<AppState>((set, get) => ({
       },
     })),
 
-  resetWizard: () =>
-    set((state) => ({
-      wizard: {
-        step: 1,
-        selectedSession: null,
-        practiceMode: 'Solo Practice',
-        meetingContext: '',
-        bookingDate: new Date().toISOString().split('T')[0],
-        startTime: '16:00:00',
-        durationMinutes: 60,
-        participantCount: 2,
-        instruments: {},
-        acousticPreview: null,
-        isCheckingAcoustics: false,
-        rejectionModal: { isOpen: false, reason: '' },
-      },
-    })),
+  resetWizard: () => set({ wizard: createInitialWizard() }),
 
   activeNotification: null,
   showNotification: (notification) => {
@@ -254,3 +319,13 @@ export const useStore = create<AppState>((set, get) => ({
   },
   dismissNotification: () => set({ activeNotification: null }),
 }));
+
+// Automatically return to LoginScreen when refresh token fails or is revoked
+setUnauthorizedHandler(() => {
+  useStore.setState({
+    isAuthenticated: false,
+    currentUser: null,
+    userBookings: [],
+    wizard: createInitialWizard(),
+  });
+});

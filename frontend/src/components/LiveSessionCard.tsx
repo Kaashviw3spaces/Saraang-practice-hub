@@ -132,7 +132,7 @@ export const LiveSessionCard: React.FC<LiveSessionCardProps> = ({ session, onBoo
       return {
         label: 'ARENA ROCK // LIVE ENSEMBLE',
         serial: 'SN-9021-JAM',
-        watermark: require('../../assets/band4.avif'),
+        watermark: require('../../assets/band4.jpg'),
       };
     }
     if (n.includes('RECORDING')) {
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   stubPassText: {
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   sessionTitle: {
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Anton", "Impact", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
     lineHeight: 28,
   },
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   descriptionText: {
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", "JetBrains Mono", monospace',
-      default: 'monospace',
+      default: 'JetBrains Mono',
     }),
   },
   stampTextLime: {
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     fontFamily: Platform.select({
       web: '"Oswald", "Space Mono", sans-serif',
-      default: 'sans-serif',
+      default: 'Oswald',
     }),
   },
   paperTextureOverlay: {

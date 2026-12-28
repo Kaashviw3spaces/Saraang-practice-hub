@@ -1,4 +1,4 @@
-# Standalone production stack; does not merge the development Compose file.
+# Standalone production stack (Google-only SSO + IST campus timezone).
 services:
   postgres:
     image: postgres:16-alpine
@@ -42,17 +42,17 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      APP_ENV: production
       DATABASE_URL: postgresql://saraang:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/saraang_db
       REDIS_URL: redis://redis:6379/0
-      PUBLIC_API_URL: ${PUBLIC_API_URL:?Set PUBLIC_API_URL}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:?Set GOOGLE_CLIENT_IDS}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      CALENDAR_ENCRYPTION_KEY: ${CALENDAR_ENCRYPTION_KEY:-}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
-      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_SSL: ${SMTP_SSL:-false}
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Asia/Kolkata}
     ports:
       - '127.0.0.1:${PRODUCTION_PORT:-8002}:8000'
     depends_on:
@@ -79,8 +79,12 @@ services:
     init: true
     command: [celery, -A, notifier.celery_app, worker, --beat, --loglevel=info, -Q, notifications, --schedule=/tmp/celerybeat-schedule]
     environment:
+      DATABASE_URL: postgresql://saraang:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/saraang_db
       REDIS_URL: redis://redis:6379/0
+      CAMPUS_TIMEZONE: ${CAMPUS_TIMEZONE:-Asia/Kolkata}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     read_only: true

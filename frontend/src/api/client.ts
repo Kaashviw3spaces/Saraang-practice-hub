@@ -1,7 +1,7 @@
-import axios from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { Platform } from 'react-native';
+import { tokenStorage } from '../utils/tokenStorage';
 
-// Fallback host URL: on Android emulator, 10.0.2.2 is localhost; on iOS simulator or Web, localhost works
 const getBaseUrl = () => {
   const customUrl = (process.env as any)?.EXPO_PUBLIC_API_URL;
   if (customUrl) {
@@ -17,11 +17,104 @@ export const API_BASE_URL = getBaseUrl();
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 12000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+// Callback registered by store to handle unrecoverable session expiry
+let onUnauthorizedHandler: (() => void) | null = null;
+export const setUnauthorizedHandler = (handler: (() => void) | null) => {
+  onUnauthorizedHandler = handler;
+};
+
+// Single-flight refresh promise so parallel 401 responses share one refresh call
+let refreshPromise: Promise<string | null> | null = null;
+
+const performTokenRefresh = async (): Promise<string | null> => {
+  const refreshToken = await tokenStorage.getRefreshToken();
+  if (!refreshToken) return null;
+
+  try {
+    const res = await axios.post<{
+      access_token: string;
+      refresh_token: string;
+    }>(`${API_BASE_URL}/api/auth/refresh`, { refresh_token: refreshToken }, { timeout: 10000 });
+    await tokenStorage.saveTokens(res.data.access_token, res.data.refresh_token);
+    return res.data.access_token;
+  } catch {
+    await tokenStorage.clearTokens();
+    return null;
+  }
+};
+
+apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  const url = config.url || '';
+  if (url.includes('/api/auth/google') || url.includes('/api/auth/refresh')) {
+    return config;
+  }
+  const token = await tokenStorage.getAccessToken();
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const url = originalRequest?.url || '';
+
+    const isAuthExchange =
+      url.includes('/api/auth/google') ||
+      url.includes('/api/auth/refresh') ||
+      url.includes('/api/auth/logout');
+
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthExchange) {
+      originalRequest._retry = true;
+      if (!refreshPromise) {
+        refreshPromise = performTokenRefresh().finally(() => {
+          refreshPromise = null;
+        });
+      }
+      const newAccessToken = await refreshPromise;
+      if (newAccessToken) {
+        originalRequest.headers = originalRequest.headers || {};
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        return apiClient(originalRequest);
+      }
+      onUnauthorizedHandler?.();
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  phone_number?: string | null;
+  primary_instrument?: string;
+  fun_tags?: string[];
+  role?: string;
+  avatar_url?: string | null;
+  is_rishihood_verified: boolean;
+  created_at?: string | null;
+}
+
+export interface AuthSessionResponse {
+  status: string;
+  message: string;
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  user: AuthUser;
+}
 
 export interface LiveSession {
   id: number;
@@ -123,11 +216,10 @@ export interface SessionSlotsResponse {
 }
 
 export interface CreateBookingRequest {
-  user_id: number;
   session_type_id: number;
-  booking_date: string; // YYYY-MM-DD
-  start_time: string;   // HH:MM:SS
-  end_time: string;     // HH:MM:SS
+  booking_date: string;
+  start_time: string;
+  end_time: string;
   practice_mode?: string;
   participant_count: number;
   instruments: Array<{ instrument_id: number; quantity: number }>;
@@ -150,9 +242,44 @@ export interface BookingResponse {
   status: 'Confirmed' | 'Cancelled' | 'Completed';
   created_at: string;
   instruments: any[];
+  acoustic_warnings?: string[];
+  google_calendar_event_id?: string | null;
 }
 
 export const api = {
+  // Authentication (Google SSO only)
+  loginWithGoogle: async (data: {
+    id_token: string;
+    primary_instrument?: string;
+    fun_tags?: string[];
+  }) => {
+    const res = await apiClient.post<AuthSessionResponse>('/api/auth/google', data);
+    return res.data;
+  },
+
+  getMe: async () => {
+    const res = await apiClient.get<{ status: string; user: AuthUser }>('/api/auth/me');
+    return res.data.user;
+  },
+
+  updateProfile: async (data: {
+    name?: string;
+    phone_number?: string;
+    primary_instrument?: string;
+    fun_tags?: string[];
+  }) => {
+    const res = await apiClient.patch<{ status: string; user: AuthUser }>('/api/auth/me', data);
+    return res.data.user;
+  },
+
+  logout: async (refreshToken?: string | null) => {
+    const res = await apiClient.post('/api/auth/logout', {
+      refresh_token: refreshToken || undefined,
+    });
+    return res.data;
+  },
+
+  // Public Catalogues & Live Telemetry
   getLiveSessions: async () => {
     const res = await apiClient.get<{ sessions: LiveSession[]; timestamp: string }>('/api/sessions/live');
     return res.data.sessions;
@@ -183,13 +310,14 @@ export const api = {
     return res.data;
   },
 
+  // Authenticated Bookings & Notifications (user derived from Bearer token on backend)
   createBooking: async (payload: CreateBookingRequest) => {
     const res = await apiClient.post<BookingResponse>('/api/bookings', payload);
     return res.data;
   },
 
-  getUserBookings: async (userId: number) => {
-    const res = await apiClient.get<BookingResponse[]>(`/api/bookings?user_id=${userId}`);
+  getUserBookings: async () => {
+    const res = await apiClient.get<BookingResponse[]>('/api/bookings');
     return res.data;
   },
 
@@ -198,9 +326,8 @@ export const api = {
     return res.data;
   },
 
-  registerPushToken: async (userId: number, pushToken: string) => {
+  registerPushToken: async (pushToken: string) => {
     const res = await apiClient.post('/api/users/push-token', {
-      user_id: userId,
       push_token: pushToken,
       platform: Platform.OS,
     });
@@ -212,8 +339,8 @@ export const api = {
     return res.data;
   },
 
-  getNotifications: async (userId: number) => {
-    const res = await apiClient.get<{ notifications: any[]; unread_count: number }>(`/api/notifications?user_id=${userId}`);
+  getNotifications: async () => {
+    const res = await apiClient.get<{ notifications: any[]; unread_count: number }>('/api/notifications');
     return res.data;
   },
 
@@ -222,12 +349,12 @@ export const api = {
     return res.data;
   },
 
-  markAllNotificationsRead: async (userId: number) => {
-    const res = await apiClient.post(`/api/notifications/mark-all-read?user_id=${userId}`);
+  markAllNotificationsRead: async () => {
+    const res = await apiClient.post('/api/notifications/mark-all-read');
     return res.data;
   },
 
-  checkActiveExpiry: async (userId: number) => {
+  checkActiveExpiry: async () => {
     const res = await apiClient.get<{
       has_expiring_session?: boolean;
       has_ended_session?: boolean;
@@ -239,35 +366,168 @@ export const api = {
       message?: string;
       action_type?: string;
       sound_loops?: number;
-    }>(`/api/notifications/active-expiry-check?user_id=${userId}`);
+    }>('/api/notifications/active-expiry-check');
     return res.data;
   },
 
-  simulateExpiryWarning: async (userId: number) => {
-    const res = await apiClient.post<{
-      status: string;
-      notification_id: number;
-      title: string;
-      message: string;
-      action_type: string;
-      sound_loops: number;
-      end_time: string;
-      room_name: string;
-    }>(`/api/notifications/simulate-expiry-warning?user_id=${userId}`);
+  // Dev/admin-only alert simulation helpers
+  simulateExpiryWarning: async () => {
+    const res = await apiClient.post('/api/notifications/simulate-expiry-warning');
     return res.data;
   },
 
-  simulateSessionOver: async (userId: number) => {
+  simulateSessionOver: async () => {
+    const res = await apiClient.post('/api/notifications/simulate-session-over');
+    return res.data;
+  },
+
+  // Public Club Rules & Privacy Policy + Blackouts
+  getPolicy: async () => {
+    const res = await apiClient.get<{
+      club: string;
+      updated_at: string;
+      booking_rules: string[];
+      privacy: {
+        auth_provider: string;
+        data_collected: string[];
+        data_sharing: string;
+        account_deletion: string;
+      };
+    }>('/api/policy');
+    return res.data;
+  },
+
+  getPublicBlackouts: async (date?: string) => {
+    const res = await apiClient.get<BlackoutItem[]>(
+      date ? `/api/blackouts?date=${date}` : '/api/blackouts'
+    );
+    return res.data;
+  },
+
+  // Admin & Lead Operations
+  adminListBookings: async (status?: string) => {
+    const res = await apiClient.get<AdminBookingItem[]>(
+      status ? `/api/admin/bookings?status=${encodeURIComponent(status)}` : '/api/admin/bookings'
+    );
+    return res.data;
+  },
+
+  adminCancelBooking: async (bookingId: number, reason?: string) => {
+    const res = await apiClient.post(`/api/admin/bookings/${bookingId}/cancel`, {
+      reason: reason || undefined,
+    });
+    return res.data;
+  },
+
+  adminListBlackouts: async () => {
+    const res = await apiClient.get<BlackoutItem[]>('/api/admin/blackouts');
+    return res.data;
+  },
+
+  adminCreateBlackout: async (payload: {
+    room_id?: number | null;
+    blackout_date: string;
+    start_time: string;
+    end_time: string;
+    reason: string;
+  }) => {
+    const res = await apiClient.post<BlackoutItem>('/api/admin/blackouts', payload);
+    return res.data;
+  },
+
+  adminDeleteBlackout: async (blackoutId: number) => {
+    const res = await apiClient.delete(`/api/admin/blackouts/${blackoutId}`);
+    return res.data;
+  },
+
+  adminListMembers: async () => {
+    const res = await apiClient.get<AdminMemberItem[]>('/api/admin/members');
+    return res.data;
+  },
+
+  adminUpdateMember: async (
+    userId: number,
+    payload: { role?: 'member' | 'lead' | 'admin'; is_active?: boolean }
+  ) => {
+    const res = await apiClient.patch(`/api/admin/members/${userId}`, payload);
+    return res.data;
+  },
+
+  adminListAuditLogs: async () => {
+    const res = await apiClient.get<AuditLogItem[]>('/api/admin/audit-logs');
+    return res.data;
+  },
+
+  // Google Calendar Two-Way Sync
+  getCalendarStatus: async () => {
+    const res = await apiClient.get<{
+      configured: boolean;
+      connected: boolean;
+      calendar_email: string | null;
+      connected_at: string | null;
+    }>('/api/calendar/status');
+    return res.data;
+  },
+
+  connectGoogleCalendar: async (code: string, redirectUri: string) => {
     const res = await apiClient.post<{
       status: string;
-      notification_id: number;
-      title: string;
-      message: string;
-      action_type: string;
-      sound_loops: number;
-      end_time: string;
-      room_name: string;
-    }>(`/api/notifications/simulate-session-over?user_id=${userId}`);
+      calendar_email: string;
+      synced_existing_bookings: number;
+    }>('/api/calendar/connect', { code, redirect_uri: redirectUri });
+    return res.data;
+  },
+
+  disconnectGoogleCalendar: async () => {
+    const res = await apiClient.post<{ status: string }>('/api/calendar/disconnect');
     return res.data;
   },
 };
+
+export interface BlackoutItem {
+  id: number;
+  room_id: number | null;
+  room_name: string;
+  blackout_date: string;
+  start_time: string;
+  end_time: string;
+  reason: string;
+  created_by?: number | null;
+  created_at?: string | null;
+}
+
+export interface AdminBookingItem {
+  id: number;
+  user_id: number;
+  user_name: string;
+  user_email: string;
+  room_id: number;
+  room_name: string;
+  session_name: string;
+  booking_date: string;
+  start_time: string;
+  end_time: string;
+  practice_mode?: string;
+  participant_count: number;
+  status: string;
+}
+
+export interface AdminMemberItem {
+  id: number;
+  name: string;
+  email: string;
+  primary_instrument?: string | null;
+  role: 'member' | 'lead' | 'admin';
+  is_active: boolean;
+  last_login_at?: string | null;
+}
+
+export interface AuditLogItem {
+  id: number;
+  actor_email: string;
+  action: string;
+  target_type?: string | null;
+  target_id?: number | null;
+  details: Record<string, any>;
+  created_at?: string | null;
+}

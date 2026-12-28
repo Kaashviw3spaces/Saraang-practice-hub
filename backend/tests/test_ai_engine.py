@@ -50,8 +50,8 @@ def test_empty_instruments_baseline():
     assert result == 35.0
 
 
-def test_acoustic_evaluation_threshold_rejection():
-    """Ensures rooms reject sessions that exceed maximum decibel thresholds."""
+def test_acoustic_evaluation_threshold_warning():
+    """Ensures rooms warn (without hard-rejecting) when sound exceeds threshold."""
     quiet_room = RoomAcousticProfile(
         id=1,
         name="Acoustic Booth",
@@ -64,20 +64,22 @@ def test_acoustic_evaluation_threshold_rejection():
     standard_session = SessionTypeRules(id=1, name="Session A", participant_limit=4, is_strict_lockdown=False)
 
     eval_result = evaluate_acoustic_compatibility(quiet_room, loud_drums, standard_session)
-    assert not eval_result.compatible
-    assert any("exceeds the safe room threshold" in r for r in eval_result.rejection_reasons)
+    assert eval_result.compatible
+    assert eval_result.rejection_reasons == []
+    assert any("Volume warning" in w for w in eval_result.warnings)
 
 
-def test_frequency_collision_and_lockdown():
-    """Ensures strict lockdown recording sessions reject low-end clashes."""
-    studio = RoomAcousticProfile(id=2, name="Studio A", max_decibel_threshold=120, echo_factor=1.0)
+def test_frequency_collision_and_lockdown_warning():
+    """Ensures recording sessions warn (without hard-rejecting) on low-end clashes."""
+    studio = RoomAcousticProfile(id=2, name="Studio B", max_decibel_threshold=120, echo_factor=1.0)
     clashing_instruments = [
-        InstrumentAcousticProfile(id=1, name="Drums", base_decibels=95, quantity=1, frequency_band="Low"),
+        InstrumentAcousticProfile(id=1, name="Kick Synth", base_decibels=95, quantity=1, frequency_band="Low"),
         InstrumentAcousticProfile(id=2, name="Electric Bass", base_decibels=95, quantity=1, frequency_band="Low"),
     ]
     recording_session = SessionTypeRules(id=4, name="Recording Session", participant_limit=3, is_strict_lockdown=True)
 
     eval_result = evaluate_acoustic_compatibility(studio, clashing_instruments, recording_session)
-    assert not eval_result.compatible
+    assert eval_result.compatible
+    assert eval_result.rejection_reasons == []
     assert len(eval_result.frequency_collisions) > 0
-    assert any("Strict lockdown session rejects frequency clashes" in r for r in eval_result.rejection_reasons)
+    assert any("Recording notice" in w for w in eval_result.warnings)

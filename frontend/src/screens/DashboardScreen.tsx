@@ -14,6 +14,7 @@ import {
 import { api, LiveSession } from '../api/client';
 import { useStore } from '../store/useStore';
 import { LiveSessionCard } from '../components/LiveSessionCard';
+import { SkeletonCard } from '../components/SkeletonCard';
 
 interface DashboardScreenProps {
   onNavigateToBooking: () => void;
@@ -24,24 +25,24 @@ const StaggeredCard: React.FC<{ index: number; children: React.ReactNode }> = ({
   index,
   children,
 }) => {
-  const cardFade = useRef(new Animated.Value(1)).current;
-  const cardSlide = useRef(new Animated.Value(0)).current;
+  const cardFade = useRef(new Animated.Value(0)).current;
+  const cardSlide = useRef(new Animated.Value(14)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(cardFade, {
         toValue: 1,
         duration: 320,
-        delay: Math.min(index * 50, 200),
+        delay: Math.min(index * 55, 220),
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
       Animated.timing(cardSlide, {
         toValue: 0,
         duration: 320,
-        delay: Math.min(index * 50, 200),
+        delay: Math.min(index * 55, 220),
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
     ]).start();
   }, [cardFade, cardSlide, index]);
@@ -96,8 +97,6 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigateToBo
     onNavigateToBooking();
   };
 
-  const activeCount = liveSessions.filter((s) => s.is_occupied).length;
-
   return (
     <ScrollView
       style={styles.container}
@@ -126,15 +125,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigateToBo
             <Text style={styles.sectionTitle}>SESSION TYPES</Text>
             <Text style={styles.sectionSubtitle}>SELECT A PERFORATED PASS TO ENTER REHEARSAL</Text>
           </View>
-          <TouchableOpacity onPress={onNavigateToBooking} style={styles.quickBookBtn}>
+          <TouchableOpacity
+            onPress={onNavigateToBooking}
+            style={styles.quickBookBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Create new booking pass"
+          >
             <Text style={styles.newBookingLink}>+ NEW PASS</Text>
           </TouchableOpacity>
         </View>
 
         {loading && !refreshing ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color="#EFECE6" />
-            <Text style={styles.loadingText}>CALIBRATING TELEMETRY...</Text>
+          <View>
+            <SkeletonCard height={124} lines={2} />
+            <SkeletonCard height={124} lines={2} />
+            <SkeletonCard height={124} lines={2} />
           </View>
         ) : (
           liveSessions.map((session, index) => (
@@ -174,7 +179,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   headerTitle: {
@@ -184,7 +189,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
   },
   sessionsList: {
@@ -206,7 +211,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
-      default: 'sans-serif',
+      default: 'Anton',
     }),
   },
   sectionSubtitle: {
@@ -217,7 +222,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   quickBookBtn: {
@@ -234,7 +239,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
   loadingBox: {
@@ -253,7 +258,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
-      default: 'monospace',
+      default: 'Space Mono',
     }),
   },
 });

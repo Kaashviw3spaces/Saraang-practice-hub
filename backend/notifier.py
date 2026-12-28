@@ -6,16 +6,19 @@ cancellation alerts, acoustic safety warnings, and 15-minute slot expiry warning
 """
 
 import os
+import time
 import logging
 import asyncio
 from typing import Dict, Any, Optional, List
 import httpx
 from celery import Celery
+from celery.schedules import crontab
 import asyncpg
 import redis
 
 logger = logging.getLogger(__name__)
 
+CAMPUS_TZ = os.getenv("CAMPUS_TIMEZONE", "Asia/Kolkata")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 _default_host = "postgres" if os.path.exists("/.dockerenv") else "localhost"
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", _default_host)
@@ -37,11 +40,33 @@ celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",
-    timezone="UTC",
+    timezone=CAMPUS_TZ,
     enable_utc=True,
     task_default_queue="notifications",
     worker_prefetch_multiplier=1,
 )
+
+
+def _clear_dead_push_tokens(dead_tokens: List[str]) -> None:
+    """Clears Expo push tokens reported as DeviceNotRegistered so future sends stay clean."""
+    if not dead_tokens:
+        return
+
+    async def _clear():
+        conn = await asyncpg.connect(DATABASE_URL)
+        try:
+            await conn.execute(
+                "UPDATE users SET push_token = NULL WHERE push_token = ANY($1::text[])",
+                dead_tokens,
+            )
+            logger.info("Cleared %d stale Expo push token(s).", len(dead_tokens))
+        finally:
+            await conn.close()
+
+    try:
+        asyncio.run(_clear())
+    except Exception as exc:
+        logger.warning("Could not clear dead push tokens: %s", exc)
 
 
 def send_expo_push(
@@ -49,10 +74,11 @@ def send_expo_push(
     title: str,
     body: str,
     data: Optional[Dict[str, Any]] = None,
+    max_retries: int = 2,
 ) -> List[Dict[str, Any]]:
     """
-    Sends push notifications via Expo's Push API endpoint.
-    https://docs.expo.dev/push-notifications/sending-notifications/
+    Sends push notifications via Expo's Push API with bounded retries
+    and automatic cleanup of DeviceNotRegistered tokens.
     """
     valid_tokens = [
         t for t in tokens if t and (t.startswith("ExponentPushToken[") or t.startswith("ExpoPushToken["))
@@ -74,22 +100,44 @@ def send_expo_push(
         for token in valid_tokens
     ]
 
-    try:
-        with httpx.Client(timeout=10.0) as client:
-            resp = client.post(
-                "https://exp.host/--/api/v2/push/send",
-                json=messages,
-                headers={
-                    "Accept": "application/json",
-                    "Accept-Encoding": "gzip, deflate",
-                    "Content-Type": "application/json",
-                },
-            )
-            logger.info("Expo push service returned HTTP %s: %s", resp.status_code, resp.text)
-            return resp.json().get("data", [])
-    except Exception as e:
-        logger.warning("Failed to dispatch push notification via Expo API: %s", e)
-        return [{"status": "error", "message": str(e)}]
+    last_err: Optional[str] = None
+    for attempt in range(max_retries + 1):
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                resp = client.post(
+                    "https://exp.host/--/api/v2/push/send",
+                    json=messages,
+                    headers={
+                        "Accept": "application/json",
+                        "Accept-Encoding": "gzip, deflate",
+                        "Content-Type": "application/json",
+                    },
+                )
+            if resp.status_code >= 500 and attempt < max_retries:
+                time.sleep(0.5 * (2 ** attempt))
+                continue
+
+            results = resp.json().get("data", []) if resp.status_code < 400 else []
+            dead_tokens = [
+                valid_tokens[idx]
+                for idx, item in enumerate(results)
+                if idx < len(valid_tokens)
+                and item.get("status") == "error"
+                and (item.get("details") or {}).get("error") == "DeviceNotRegistered"
+            ]
+            if dead_tokens:
+                _clear_dead_push_tokens(dead_tokens)
+
+            logger.info("Expo push HTTP %s (sent=%d, dead=%d)", resp.status_code, len(valid_tokens), len(dead_tokens))
+            return results
+        except Exception as e:
+            last_err = str(e)
+            if attempt < max_retries:
+                time.sleep(0.5 * (2 ** attempt))
+                continue
+            logger.warning("Failed to dispatch push notification via Expo API: %s", e)
+
+    return [{"status": "error", "message": last_err or "Unknown push error"}]
 
 
 @celery_app.task(name="notifier.send_booking_confirmation")
@@ -108,7 +156,7 @@ def send_booking_confirmation(
     Sends booking confirmation notification via Expo push and logs confirmation.
     """
     title = "🎸 BOOKING CONFIRMED"
-    body = f"Your reservation for {room_name} on {booking_date} ({start_time}-{end_time}) is locked in!"
+    body = f"Your reservation on {booking_date} ({start_time[:5]}–{end_time[:5]}) is locked in!"
     logger.info(
         "🚀 [BOOKING CONFIRMED] Booking #%s for %s (%s). Room: %s on %s from %s to %s. Acoustic Level: %s dB",
         booking_id,
@@ -147,7 +195,7 @@ def send_cancellation_alert(
     Dispatches cancellation notification via Expo push and logs cancellation.
     """
     title = "🛑 RESERVATION CANCELLED"
-    body = f"Your reservation #{booking_id} for {room_name} on {booking_date} at {start_time} has been cancelled."
+    body = f"Your reservation #{booking_id} on {booking_date} at {start_time[:5]} has been cancelled."
     logger.info(
         "🛑 [CANCELLATION ALERT] Booking #%s CANCELLED for %s (%s). Room: %s on %s at %s.",
         booking_id,
@@ -186,7 +234,7 @@ def send_session_expiry_warning(
     """
     title = "⚠️ 15 MINS REMAINING // REBOOK OR VACATE"
     message = (
-        f"Your rehearsal slot in {room_name} ends at {end_time}. "
+        f"Your rehearsal slot ends at {end_time[:5]}. "
         "Please either rebook an available upcoming slot or prepare to vacate the room."
     )
     logger.info(
@@ -232,7 +280,7 @@ def send_session_over_alert(
     """
     title = "🛑 SESSION IS NOW OVER // PLEASE VACATE"
     message = (
-        f"Your 1-hour rehearsal slot in {room_name} ended at {end_time}. "
+        f"Your rehearsal slot ended at {end_time[:5]}. "
         "The session is now officially over. Please pack up all instruments and vacate the room for the next band."
     )
     logger.warning(
@@ -290,12 +338,10 @@ def send_acoustic_warning(
 
 # Celery Beat Scheduled Tasks
 celery_app.conf.beat_schedule = {
-    # Scans every 60 seconds to catch active sessions 15 minutes before slot ends
     "check-session-expiry-every-minute": {
         "task": "notifier.check_session_expiry_reminders",
         "schedule": 60.0,
     },
-    # Scans every 60 seconds to catch sessions whose 1-hour slot has officially ended
     "check-session-over-every-minute": {
         "task": "notifier.check_session_over_alerts",
         "schedule": 60.0,
@@ -304,7 +350,17 @@ celery_app.conf.beat_schedule = {
         "task": "notifier.check_upcoming_sessions_reminder",
         "schedule": 300.0,
     },
+    # Daily cleanup at 03:30 IST to keep notification storage compact
+    "prune-old-notifications-daily": {
+        "task": "notifier.prune_old_notifications",
+        "schedule": crontab(hour=3, minute=30),
+    },
 }
+
+
+def _claim_dedup_key(r_client, key: str, ttl_seconds: int = 7200) -> bool:
+    """Atomically claims a Redis dedup key using SET NX EX so workers never double-send."""
+    return bool(r_client.set(key, "1", ex=ttl_seconds, nx=True))
 
 
 @celery_app.task(name="notifier.check_session_expiry_reminders")
@@ -328,11 +384,11 @@ def check_session_expiry_reminders() -> str:
                 JOIN rooms r ON b.room_id = r.id
                 JOIN session_types st ON b.session_type_id = st.id
                 WHERE b.status = 'Confirmed'
-                  AND b.booking_date = CURRENT_DATE
-                  AND (b.booking_date + b.end_time) > LOCALTIMESTAMP
-                  AND ((b.booking_date + b.end_time) - LOCALTIMESTAMP) BETWEEN INTERVAL '9 minutes' AND INTERVAL '16 minutes';
+                  AND b.booking_date = (now() AT TIME ZONE $1)::date
+                  AND (b.booking_date + b.end_time) > (now() AT TIME ZONE $1)
+                  AND ((b.booking_date + b.end_time) - (now() AT TIME ZONE $1)) BETWEEN INTERVAL '9 minutes' AND INTERVAL '16 minutes';
             """
-            rows = await conn.fetch(query)
+            rows = await conn.fetch(query, CAMPUS_TZ)
             if not rows:
                 return "Scan complete: 0 sessions ending in 15 minutes."
 
@@ -343,16 +399,13 @@ def check_session_expiry_reminders() -> str:
             for r in rows:
                 booking_id = r["id"]
                 redis_key = f"saraang:expiry_reminder_sent:{booking_id}"
-                if r_client.get(redis_key):
+                if not _claim_dedup_key(r_client, redis_key, 7200):
                     continue
-
-                # Mark idempotency key (2 hour TTL)
-                r_client.setex(redis_key, 7200, "1")
 
                 # Insert into notifications history table
                 title = "⚠️ 15 MINS REMAINING // REBOOK OR VACATE"
                 msg = (
-                    f"Your rehearsal slot in {r['room_name']} ends at {r['end_time']}. "
+                    f"Your {r['session_name']} slot ends at {str(r['end_time'])[:5]}. "
                     "Please either rebook an available upcoming slot or prepare to vacate the room."
                 )
                 try:
@@ -416,11 +469,11 @@ def check_session_over_alerts() -> str:
                 JOIN rooms r ON b.room_id = r.id
                 JOIN session_types st ON b.session_type_id = st.id
                 WHERE b.status = 'Confirmed'
-                  AND b.booking_date = CURRENT_DATE
-                  AND LOCALTIMESTAMP >= (b.booking_date + b.end_time)
-                  AND (LOCALTIMESTAMP - (b.booking_date + b.end_time)) <= INTERVAL '5 minutes';
+                  AND b.booking_date = (now() AT TIME ZONE $1)::date
+                  AND (now() AT TIME ZONE $1) >= (b.booking_date + b.end_time)
+                  AND ((now() AT TIME ZONE $1) - (b.booking_date + b.end_time)) <= INTERVAL '5 minutes';
             """
-            rows = await conn.fetch(query)
+            rows = await conn.fetch(query, CAMPUS_TZ)
             if not rows:
                 return "Scan complete: 0 sessions completed in the last 5 minutes."
 
@@ -430,14 +483,12 @@ def check_session_over_alerts() -> str:
             for r in rows:
                 booking_id = r["id"]
                 redis_key = f"saraang:session_over_sent:{booking_id}"
-                if r_client.get(redis_key):
+                if not _claim_dedup_key(r_client, redis_key, 7200):
                     continue
-
-                r_client.setex(redis_key, 7200, "1")
 
                 title = "🛑 SESSION IS NOW OVER // PLEASE VACATE"
                 msg = (
-                    f"Your rehearsal slot in {r['room_name']} ended at {r['end_time']}. "
+                    f"Your {r['session_name']} slot ended at {str(r['end_time'])[:5]}. "
                     "The session is now officially over. Please pack up all instruments and vacate the room for the next band."
                 )
                 try:
@@ -482,8 +533,97 @@ def check_session_over_alerts() -> str:
 @celery_app.task(name="notifier.check_upcoming_sessions_reminder")
 def check_upcoming_sessions_reminder() -> str:
     """
-    Periodic worker task: checks for sessions starting within 15 minutes and sends reminders.
+    Sends a single reminder when a confirmed session starts in 10–20 minutes (campus IST).
+    Uses atomic Redis dedup keys so students are never spammed.
     """
-    logger.info("🔍 [CELERY BEAT] Scanning database for upcoming bookings starting in next 15 minutes...")
-    return "Scan complete: 0 reminders needed at this moment."
+    async def _async_scan():
+        conn = None
+        try:
+            conn = await asyncpg.connect(DATABASE_URL)
+            query = """
+                SELECT b.id, b.booking_date, b.start_time, b.end_time, b.user_id,
+                       u.name AS user_name, u.email AS user_email, u.push_token,
+                       r.name AS room_name, st.name AS session_name
+                FROM bookings b
+                JOIN users u ON b.user_id = u.id
+                JOIN rooms r ON b.room_id = r.id
+                JOIN session_types st ON b.session_type_id = st.id
+                WHERE b.status = 'Confirmed'
+                  AND b.booking_date = (now() AT TIME ZONE $1)::date
+                  AND (b.booking_date + b.start_time) > (now() AT TIME ZONE $1)
+                  AND ((b.booking_date + b.start_time) - (now() AT TIME ZONE $1))
+                      BETWEEN INTERVAL '10 minutes' AND INTERVAL '20 minutes';
+            """
+            rows = await conn.fetch(query, CAMPUS_TZ)
+            if not rows:
+                return "Scan complete: 0 upcoming reminders needed."
+
+            r_client = redis.from_url(REDIS_URL, decode_responses=True)
+            sent = 0
+            for r in rows:
+                booking_id = r["id"]
+                if not _claim_dedup_key(r_client, f"saraang:upcoming_sent:{booking_id}", 7200):
+                    continue
+                start_str = str(r["start_time"])[:5]
+                title = "STARTING SOON // HEAD TO THE STUDIO"
+                msg = f"Your {r['session_name']} slot starts at {start_str}."
+                try:
+                    await conn.execute(
+                        """
+                        INSERT INTO notifications (user_id, booking_id, title, message, type, channel, action_type)
+                        VALUES ($1, $2, $3, $4, 'info', 'PUSH', 'none')
+                        """,
+                        r["user_id"],
+                        booking_id,
+                        title,
+                        msg,
+                    )
+                except Exception as db_err:
+                    logger.warning("Could not persist upcoming reminder: %s", db_err)
+                if r["push_token"]:
+                    send_expo_push(
+                        [r["push_token"]],
+                        title,
+                        msg,
+                        {"booking_id": booking_id, "type": "upcoming"},
+                    )
+                sent += 1
+            return f"Scan complete: {sent} upcoming session reminders sent."
+        except Exception as e:
+            logger.error("Error in check_upcoming_sessions_reminder: %s", e)
+            return f"Scan error: {e}"
+        finally:
+            if conn:
+                await conn.close()
+
+    try:
+        return asyncio.run(_async_scan())
+    except Exception as exc:
+        return f"Scan wrapper exception: {exc}"
+
+
+@celery_app.task(name="notifier.prune_old_notifications")
+def prune_old_notifications(retention_days: int = 90) -> str:
+    """Deletes read notifications older than retention_days to keep DB storage minimal."""
+    async def _prune():
+        conn = await asyncpg.connect(DATABASE_URL)
+        try:
+            result = await conn.execute(
+                """
+                DELETE FROM notifications
+                WHERE is_read = TRUE
+                  AND created_at < now() - make_interval(days => $1)
+                """,
+                max(7, int(retention_days)),
+            )
+            logger.info("Notification prune completed: %s (retention=%dd)", result, retention_days)
+            return result
+        finally:
+            await conn.close()
+
+    try:
+        return asyncio.run(_prune())
+    except Exception as exc:
+        logger.error("Notification prune failed: %s", exc)
+        return f"Prune error: {exc}"
 
