@@ -167,3 +167,33 @@ async def test_edge_cases_blackout_slots_duplicate_instruments_and_validation(ap
             await conn.execute("DELETE FROM audit_logs WHERE actor_email = $1", admin_email)
             await conn.execute("DELETE FROM bookings WHERE user_id = ANY($1::int[])", [user_id, admin_id])
             await conn.execute("DELETE FROM users WHERE id = ANY($1::int[])", [user_id, admin_id])
+
+
+@pytest.mark.asyncio
+async def test_internal_reminders_tick_auth_and_execution(api_client, monkeypatch):
+    # Fail closed when secret is unset
+    monkeypatch.delenv("INTERNAL_CRON_SECRET", raising=False)
+    r_unconfigured = await api_client.post("/api/internal/reminders/tick")
+    assert r_unconfigured.status_code == 503
+
+    # Reject missing or wrong secret
+    monkeypatch.setenv("INTERNAL_CRON_SECRET", "super-secret-cron-token")
+    r_missing = await api_client.post("/api/internal/reminders/tick")
+    assert r_missing.status_code == 403
+    r_wrong = await api_client.post(
+        "/api/internal/reminders/tick",
+        headers={"X-Internal-Secret": "wrong-token"},
+    )
+    assert r_wrong.status_code == 403
+
+    # Valid secret triggers all 3 scans cleanly
+    r_ok = await api_client.post(
+        "/api/internal/reminders/tick",
+        headers={"X-Internal-Secret": "super-secret-cron-token"},
+    )
+    assert r_ok.status_code == 200, r_ok.text
+    body = r_ok.json()
+    assert body["status"] == "ok"
+    assert "Scan error" not in body["expiry"]
+    assert "Scan error" not in body["session_over"]
+    assert "Scan error" not in body["upcoming"]

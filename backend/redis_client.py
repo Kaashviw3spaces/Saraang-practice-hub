@@ -8,6 +8,7 @@ booking telemetry for instant dashboard queries without heavy database polling.
 import os
 import json
 import logging
+from urllib.parse import urlparse
 from typing import Optional, Dict, Any, List
 import redis.asyncio as aioredis
 
@@ -31,7 +32,8 @@ async def get_redis_client() -> Optional[aioredis.Redis]:
                 socket_connect_timeout=3.0,
             )
             await _redis_pool.ping()
-            logger.info("Successfully connected to Redis at %s", REDIS_URL)
+            parsed = urlparse(REDIS_URL)
+            logger.info("Successfully connected to Redis (%s://%s)", parsed.scheme, parsed.hostname or "unknown")
         except Exception as e:
             logger.warning("Redis connection failed (%s); running in fallback cache mode.", e)
             _redis_pool = None

@@ -12,6 +12,8 @@ Main API entrypoint handling:
 """
 
 import os
+import hmac
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, time, datetime
 from zoneinfo import ZoneInfo
@@ -28,7 +30,7 @@ def campus_today() -> date:
 from typing import List, Optional, Dict, Any
 import logging
 
-from fastapi import FastAPI, HTTPException, status, Query, Depends
+from fastapi import FastAPI, HTTPException, status, Query, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import asyncpg
@@ -420,6 +422,47 @@ async def public_list_blackouts(
         }
         for r in rows
     ]
+
+
+@app.post("/api/internal/reminders/tick", tags=["System"])
+async def run_internal_reminders_tick(x_internal_secret: Optional[str] = Header(default=None)):
+    """
+    Secret-protected endpoint for free external cron services (e.g. cron-job.org)
+    on hosts without a dedicated Celery worker (such as Render Free).
+    Fails closed when INTERNAL_CRON_SECRET is unset.
+    """
+    expected = os.getenv("INTERNAL_CRON_SECRET", "").strip()
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="INTERNAL_CRON_SECRET is not configured.",
+        )
+    if not x_internal_secret or not hmac.compare_digest(x_internal_secret, expected):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    expiry, session_over, upcoming = await asyncio.gather(
+        asyncio.to_thread(notifier.check_session_expiry_reminders),
+        asyncio.to_thread(notifier.check_session_over_alerts),
+        asyncio.to_thread(notifier.check_upcoming_sessions_reminder),
+    )
+
+    pruned: Optional[str] = None
+    now_ist = campus_now()
+    if now_ist.hour == 3 and 30 <= now_ist.minute <= 45:
+        rc = await get_redis_client()
+        should_prune = True
+        if rc is not None:
+            should_prune = bool(await rc.set(f"saraang:prune_done:{now_ist.date().isoformat()}", "1", ex=86400, nx=True))
+        if should_prune:
+            pruned = await asyncio.to_thread(notifier.prune_old_notifications)
+
+    return {
+        "status": "ok",
+        "expiry": expiry,
+        "session_over": session_over,
+        "upcoming": upcoming,
+        "pruned": pruned,
+    }
 
 
 @app.get("/api/policy", tags=["System"])
