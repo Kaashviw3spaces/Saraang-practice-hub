@@ -10,34 +10,35 @@ import {
   Easing,
 } from 'react-native';
 import { LiveSession } from '../api/client';
-import Svg, { Rect, Line, Circle } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 import { RockTextureOverlay } from './RockTextureOverlay';
+import { LightningSvg } from './LightningSvg';
 
 interface LiveSessionCardProps {
   session: LiveSession;
   onBookSession: (session: LiveSession) => void;
 }
 
-// Vertical Barcode Graphic Component
-const TicketBarcodeSvg: React.FC<{ height?: number }> = ({ height = 75 }) => {
+// Compact Barcode Graphic designed cleanly for the narrow vertical left stub
+const TicketBarcodeSvg: React.FC = () => {
   return (
     <View style={styles.barcodeWrap}>
-      <Svg width="22" height={height} viewBox="0 0 22 75">
-        <Rect x="1" y="0" width="2" height="75" fill="#000000" />
-        <Rect x="4" y="0" width="1" height="75" fill="#000000" />
-        <Rect x="6" y="0" width="3" height="75" fill="#000000" />
-        <Rect x="10" y="0" width="1" height="75" fill="#000000" />
-        <Rect x="12" y="0" width="2" height="75" fill="#000000" />
-        <Rect x="15" y="0" width="1" height="75" fill="#000000" />
-        <Rect x="17" y="0" width="3" height="75" fill="#000000" />
-        <Rect x="21" y="0" width="1" height="75" fill="#000000" />
+      <Svg width="28" height="46" viewBox="0 0 28 46">
+        <Rect x="0" y="2" width="28" height="3" fill="#000000" />
+        <Rect x="0" y="7" width="28" height="1.2" fill="#000000" />
+        <Rect x="0" y="11" width="28" height="3.5" fill="#000000" />
+        <Rect x="0" y="17" width="28" height="1.5" fill="#000000" />
+        <Rect x="0" y="21" width="28" height="2.5" fill="#000000" />
+        <Rect x="0" y="26" width="28" height="1.2" fill="#000000" />
+        <Rect x="0" y="30" width="28" height="4" fill="#000000" />
+        <Rect x="0" y="36" width="28" height="1.5" fill="#000000" />
+        <Rect x="0" y="40" width="28" height="2.5" fill="#000000" />
       </Svg>
     </View>
   );
 };
 
 export const LiveSessionCard: React.FC<LiveSessionCardProps> = ({ session, onBookSession }) => {
-  const isOccupied = session.is_occupied;
   const hoverAnim = useRef(new Animated.Value(0)).current;
   const stampPulseAnim = useRef(new Animated.Value(1)).current;
   const [isHovered, setIsHovered] = useState(false);
@@ -169,82 +170,89 @@ export const LiveSessionCard: React.FC<LiveSessionCardProps> = ({ session, onBoo
 
       {/* Left Perforated Tear-off Stub */}
       <View style={styles.leftTearStub}>
-        <TicketBarcodeSvg height={80} />
+        <TicketBarcodeSvg />
         <Text style={styles.stubPassText}>PASS</Text>
       </View>
 
       {/* Perforated Dashed Tear Line */}
       <View style={styles.perforationLine} />
 
-      {/* Main Ticket Surface (Warm Aged Zine Paper) */}
+      {/* Main Ticket Surface: Clean two-column flex layout so text & button NEVER overlap artwork */}
       <View style={styles.ticketMain}>
-        {/* High-Contrast Halftone Band Silhouette on Right */}
-        {bandMeta.watermark && (
-          <View style={styles.bandPhotoCutoutWrap}>
-            <Image
-              source={bandMeta.watermark}
-              style={[
-                styles.bandSilhouettePhoto,
-                Platform.select({
-                  web: {
-                    filter: 'grayscale(100%) contrast(290%) brightness(1.03)',
-                    mixBlendMode: 'multiply',
-                  } as any,
-                }),
-              ]}
-              resizeMode="cover"
-            />
+        <View style={styles.ticketContentCol}>
+          <View style={styles.ticketHeader}>
+            <Text
+              style={styles.sessionTitle}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+            >
+              {session.name.toUpperCase()}
+            </Text>
+            <Text style={styles.capacityMonospace}>
+              CAPACITY // UP TO {session.participant_limit} MUSICIANS
+            </Text>
           </View>
-        )}
 
-        {/* Ticket Header & Metadata */}
-        <View style={styles.ticketHeader}>
-          <Text style={styles.sessionTitle}>{session.name.toUpperCase()}</Text>
-          <Text style={styles.capacityMonospace}>
-            CAPACITY // UP TO {session.participant_limit} MUSICIANS
-          </Text>
+          <Text style={styles.descriptionText}>{getSessionDescription(session.name)}</Text>
+
+          <Pressable
+            onPress={() => onBookSession(session)}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            accessibilityRole="button"
+            accessibilityLabel={`Book ${session.name}`}
+            style={({ pressed }) => [
+              styles.bookTicketBtn,
+              pressed && styles.bookTicketBtnPressed,
+            ]}
+          >
+            <Text
+              style={styles.bookTicketBtnText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              BOOK {session.name.toUpperCase()} →
+            </Text>
+          </Pressable>
         </View>
 
-        {/* Copy / Description */}
-        <Text style={styles.descriptionText}>{getSessionDescription(session.name)}</Text>
+        {/* Right Monochrome Ticket-Toned Artwork Panel */}
+        <View style={styles.bandPhotoCutoutWrap}>
+          {bandMeta.watermark && (
+            <Image
+              source={bandMeta.watermark}
+              style={styles.bandSilhouettePhoto}
+              resizeMode="cover"
+            />
+          )}
+        </View>
 
-        {/* Diagonally Stamped Rubber Badge: AMPS WARMED (Acid-Lime) or LIVE ON STAGE (Crimson) */}
+        {/* Diagonally Stamped Rubber Badge: always AMPS WARMED */}
         <Animated.View
           style={[
             styles.rubberStampBox,
-            isOccupied ? styles.stampCrimson : styles.stampAcidLime,
+            styles.stampAcidLime,
             {
               transform: [
-                { rotate: '-10deg' },
+                { rotate: '-8deg' },
                 { scale: stampPulseAnim },
               ],
             },
           ]}
         >
-          <Text
-            style={[
-              styles.stampText,
-              isOccupied ? styles.stampTextCrimson : styles.stampTextLime,
-            ]}
-          >
-            {isOccupied ? '⚡ LIVE ON STAGE' : '⚡ AMPS WARMED'}
-          </Text>
+          <View style={styles.stampRow}>
+            <LightningSvg
+              color="#121212"
+              size={9}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.stampText, styles.stampTextLime]}>
+              AMPS WARMED
+            </Text>
+          </View>
         </Animated.View>
-
-        {/* Ticket CTA Footswitch Stub */}
-        <Pressable
-          onPress={() => onBookSession(session)}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-          style={({ pressed }) => [
-            styles.bookTicketBtn,
-            pressed && styles.bookTicketBtnPressed,
-          ]}
-        >
-          <Text style={styles.bookTicketBtnText}>
-            BOOK {session.name.toUpperCase()} →
-          </Text>
-        </Pressable>
       </View>
 
       {/* Very Slight Tactile Cardstock / Paper Texture Overlay */}
@@ -277,13 +285,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   barcodeWrap: {
-    transform: [{ rotate: '90deg' }],
-    marginVertical: 12,
+    marginVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stubSerialText: {
     color: '#000000',
     fontSize: 7.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1,
     marginTop: 18,
     fontFamily: Platform.select({
@@ -324,29 +333,32 @@ const styles = StyleSheet.create({
   },
   ticketMain: {
     flex: 1,
-    padding: 16,
+    flexDirection: 'row',
     position: 'relative',
     backgroundColor: '#DDD7C9',
   },
+  ticketContentCol: {
+    flex: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 14,
+    justifyContent: 'space-between',
+    zIndex: 2,
+  },
   bandPhotoCutoutWrap: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: '42%',
+    width: '38%',
+    minHeight: 150,
     overflow: 'hidden',
     borderLeftWidth: 1.5,
     borderLeftColor: '#000000',
-    backgroundColor: '#DDD7C9',
+    backgroundColor: '#121214',
   },
   bandSilhouettePhoto: {
     width: '100%',
     height: '100%',
-    opacity: 0.95,
+    opacity: 0.96,
   },
   ticketHeader: {
-    marginBottom: 8,
-    maxWidth: '55%',
+    marginBottom: 6,
     zIndex: 2,
   },
   dymoRigTag: {
@@ -361,7 +373,7 @@ const styles = StyleSheet.create({
   dymoRigText: {
     color: '#EAE6DC',
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.1,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -370,21 +382,19 @@ const styles = StyleSheet.create({
   },
   sessionTitle: {
     color: '#000000',
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: 22,
+    letterSpacing: 0.6,
     fontFamily: Platform.select({
       web: '"Anton", "Impact", "Arial Black", sans-serif',
       default: 'Anton',
     }),
-    lineHeight: 28,
+    lineHeight: 25,
   },
   capacityMonospace: {
     color: '#26221D',
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 2,
+    fontSize: 8.5,
+    letterSpacing: 0.7,
+    marginTop: 3,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -392,38 +402,38 @@ const styles = StyleSheet.create({
   },
   descriptionText: {
     color: '#12100E',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
-    lineHeight: 15,
-    marginBottom: 14,
-    maxWidth: '55%',
+    lineHeight: 14,
+    marginBottom: 12,
     zIndex: 2,
   },
   rubberStampBox: {
     position: 'absolute',
     top: 10,
-    right: 8,
+    right: 6,
     borderWidth: 1.6,
+    borderRadius: 1,
     borderStyle: 'dashed',
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 3,
     zIndex: 5,
     shadowColor: '#000000',
     shadowOffset: { width: 1, height: 1 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.25,
     shadowRadius: 1,
+  },
+  stampRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   stampAcidLime: {
     backgroundColor: '#B0DA30',
     borderColor: '#121212',
   },
-  stampCrimson: {
-    backgroundColor: '#C93032',
-    borderColor: '#FFFFFF',
-  },
   stampText: {
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", "JetBrains Mono", monospace',
@@ -433,16 +443,14 @@ const styles = StyleSheet.create({
   stampTextLime: {
     color: '#121212',
   },
-  stampTextCrimson: {
-    color: '#FFFFFF',
-  },
   bookTicketBtn: {
     backgroundColor: '#0D0D10',
     borderWidth: 1.5,
     borderColor: '#000000',
     paddingVertical: 8,
-    paddingHorizontal: 13,
+    paddingHorizontal: 10,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     shadowColor: '#000000',
     shadowOffset: { width: 2, height: 2 },
     shadowOpacity: 0.85,
@@ -457,9 +465,8 @@ const styles = StyleSheet.create({
   },
   bookTicketBtnText: {
     color: '#EAE6DC',
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 1.1,
+    fontSize: 10,
+    letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Oswald", "Space Mono", sans-serif',
       default: 'Oswald',

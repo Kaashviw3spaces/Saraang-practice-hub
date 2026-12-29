@@ -121,9 +121,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigateToBo
       {/* Room Roster: Concert Ticket Stub Cards */}
       <View style={styles.sessionsList}>
         <View style={styles.sectionHeader}>
-          <View>
+          <View style={styles.sectionHeaderLeft}>
             <Text style={styles.sectionTitle}>SESSION TYPES</Text>
-            <Text style={styles.sectionSubtitle}>SELECT A PERFORATED PASS TO ENTER REHEARSAL</Text>
+            <Text style={styles.sectionSubtitle}>SELECT A PERFORATED PASS TO ENTER</Text>
           </View>
           <TouchableOpacity
             onPress={onNavigateToBooking}
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     color: '#B0DA30',
     fontSize: 10,
     letterSpacing: 1.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     marginBottom: 4,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     color: '#EFECE6',
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
@@ -198,16 +198,20 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     marginBottom: 16,
     borderBottomWidth: 2,
     borderBottomColor: '#3F3F46',
-    paddingBottom: 8,
+    paddingBottom: 10,
+  },
+  sectionHeaderLeft: {
+    flex: 1,
+    paddingRight: 10,
   },
   sectionTitle: {
     color: '#EFECE6',
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
@@ -217,7 +221,7 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     color: '#9E9891',
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 1,
     marginTop: 2,
     fontFamily: Platform.select({
@@ -227,15 +231,16 @@ const styles = StyleSheet.create({
   },
   quickBookBtn: {
     backgroundColor: '#C93032',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderWidth: 1,
     borderColor: '#EFECE6',
+    flexShrink: 0,
   },
   newBookingLink: {
     color: '#FFFFFF',
     fontSize: 9.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -253,7 +258,7 @@ const styles = StyleSheet.create({
   loadingText: {
     color: '#EFECE6',
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     marginTop: 12,
     fontFamily: Platform.select({

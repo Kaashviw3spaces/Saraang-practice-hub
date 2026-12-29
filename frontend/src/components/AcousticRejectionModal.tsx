@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: '#F87171',
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     color: '#EFECE6',
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   mainReason: {
     color: '#F6F2EB',
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: Platform.select({ web: '700', default: undefined }),
     lineHeight: 18,
     marginBottom: 14,
     fontFamily: Platform.select({

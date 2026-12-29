@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   joinBtnText: {
     color: '#121212',
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Space Mono", "Oswald", monospace',
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
   tabText: {
     color: '#A1A1AA',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Oswald", "Anton", "Arial Black", sans-serif',

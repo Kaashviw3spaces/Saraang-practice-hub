@@ -24,7 +24,7 @@ export const bookingWizardStyles = StyleSheet.create({
     color: '#EFECE6',
     fontSize: 10,
     letterSpacing: 1.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     marginTop: 12,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -45,7 +45,7 @@ export const bookingWizardStyles = StyleSheet.create({
     color: 'rgba(176, 218, 48, 0.80)',
     fontSize: 10,
     letterSpacing: 1.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     marginBottom: 4,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -55,7 +55,7 @@ export const bookingWizardStyles = StyleSheet.create({
   headerTitle: {
     color: '#EFECE6',
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
@@ -108,7 +108,7 @@ export const bookingWizardStyles = StyleSheet.create({
   roomPillText: {
     color: '#9E9891',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -152,7 +152,7 @@ export const bookingWizardStyles = StyleSheet.create({
   selectedStubPassText: {
     color: '#524C44',
     fontSize: 8,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.5,
     marginTop: 8,
     fontFamily: Platform.select({
@@ -243,7 +243,7 @@ export const bookingWizardStyles = StyleSheet.create({
   approvedStampWord: {
     color: '#8B1E22',
     fontSize: 27,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 6.5,
     lineHeight: 30,
     fontFamily: Platform.select({
@@ -270,7 +270,7 @@ export const bookingWizardStyles = StyleSheet.create({
   pillLabel: {
     color: '#524C44',
     fontSize: 9.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.1,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -280,7 +280,7 @@ export const bookingWizardStyles = StyleSheet.create({
   selectedSessionTitle: {
     color: '#000000',
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     lineHeight: 28,
     fontFamily: Platform.select({
@@ -291,7 +291,7 @@ export const bookingWizardStyles = StyleSheet.create({
   rackSessionMeta: {
     color: '#000000',
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     marginTop: 4,
     fontFamily: Platform.select({
@@ -322,7 +322,7 @@ export const bookingWizardStyles = StyleSheet.create({
   },
   selectedStampText: {
     fontSize: 7.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     color: '#121212',
     fontFamily: Platform.select({
@@ -340,7 +340,7 @@ export const bookingWizardStyles = StyleSheet.create({
   fieldLabel: {
     color: '#C8C4BC',
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.5,
     marginBottom: 8,
     fontFamily: Platform.select({
@@ -381,7 +381,7 @@ export const bookingWizardStyles = StyleSheet.create({
   modeBtnText: {
     color: '#8A8A96',
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -420,7 +420,7 @@ export const bookingWizardStyles = StyleSheet.create({
   policyTitle: {
     color: '#F87171',
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.1,
     marginBottom: 8,
     fontFamily: Platform.select({
@@ -451,7 +451,7 @@ export const bookingWizardStyles = StyleSheet.create({
     color: '#F87171',
     fontSize: 11,
     lineHeight: 16,
-    fontWeight: '700',
+    fontWeight: Platform.select({ web: '700', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -478,7 +478,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamCounterLabel: {
     color: '#9E9891',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -488,7 +488,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamCounterValue: {
     color: '#F6F2EB',
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     marginTop: 2,
     letterSpacing: 0.8,
     fontFamily: Platform.select({
@@ -511,7 +511,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamCounterBadgeText: {
     color: '#F87171',
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -548,7 +548,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamInstrumentName: {
     color: '#F6F2EB',
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     flex: 1,
     marginRight: 6,
     letterSpacing: 0.6,
@@ -577,7 +577,7 @@ export const bookingWizardStyles = StyleSheet.create({
   },
   bandTagPillText: {
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     color: '#121212',
     fontFamily: Platform.select({
@@ -588,7 +588,7 @@ export const bookingWizardStyles = StyleSheet.create({
   soloCategoryText: {
     color: '#9E9891',
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -631,7 +631,7 @@ export const bookingWizardStyles = StyleSheet.create({
   selectedStatusStripText: {
     color: '#F87171',
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -667,7 +667,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamStepBtnText: {
     color: '#F6F2EB',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     lineHeight: 16,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -695,7 +695,7 @@ export const bookingWizardStyles = StyleSheet.create({
   jamQtyText: {
     color: '#8A8A96',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -733,7 +733,7 @@ export const bookingWizardStyles = StyleSheet.create({
   soloInstrumentName: {
     color: '#F6F2EB',
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     flex: 1,
     marginRight: 6,
     letterSpacing: 0.6,
@@ -759,7 +759,7 @@ export const bookingWizardStyles = StyleSheet.create({
     color: '#F6F2EB',
     fontSize: 12.5,
     letterSpacing: 0.8,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -796,7 +796,7 @@ export const bookingWizardStyles = StyleSheet.create({
   quickDateBtnText: {
     color: '#8A8A96',
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -825,7 +825,7 @@ export const bookingWizardStyles = StyleSheet.create({
   loadingSlotsText: {
     color: '#F87171',
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -869,7 +869,7 @@ export const bookingWizardStyles = StyleSheet.create({
   dropdownActiveSessionSub: {
     color: '#FFFFFF',
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     marginTop: 2,
     letterSpacing: 0.6,
     fontFamily: Platform.select({
@@ -880,7 +880,7 @@ export const bookingWizardStyles = StyleSheet.create({
   dropdownValueText: {
     color: '#F6F2EB',
     fontSize: 12.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.6,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -937,7 +937,7 @@ export const bookingWizardStyles = StyleSheet.create({
   dropdownItemText: {
     color: '#F6F2EB',
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.6,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -972,7 +972,7 @@ export const bookingWizardStyles = StyleSheet.create({
   },
   dropdownBadgeText: {
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -1023,7 +1023,7 @@ export const bookingWizardStyles = StyleSheet.create({
   activeSlotCalloutTitle: {
     color: '#F87171',
     fontSize: 9.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1,
     marginBottom: 3,
     fontFamily: Platform.select({
@@ -1034,7 +1034,7 @@ export const bookingWizardStyles = StyleSheet.create({
   activeSlotCalloutText: {
     color: '#F6F2EB',
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: Platform.select({ web: '700', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -1044,7 +1044,7 @@ export const bookingWizardStyles = StyleSheet.create({
     color: '#9E9891',
     fontSize: 9.5,
     marginTop: 3,
-    fontWeight: '700',
+    fontWeight: Platform.select({ web: '700', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -1055,7 +1055,7 @@ export const bookingWizardStyles = StyleSheet.create({
   },
   slotActiveSessionText: {
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.6,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -1093,7 +1093,7 @@ export const bookingWizardStyles = StyleSheet.create({
   autoPeopleVal: {
     color: '#F6F2EB',
     fontSize: 12.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -1114,7 +1114,7 @@ export const bookingWizardStyles = StyleSheet.create({
   autoTagText: {
     color: '#FFFFFF',
     fontSize: 8.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -1177,7 +1177,7 @@ export const bookingWizardStyles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: 12,
     marginTop: 8,
-    fontWeight: '700',
+    fontWeight: Platform.select({ web: '700', default: undefined }),
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
       default: 'Space Mono',
@@ -1214,7 +1214,7 @@ export const bookingWizardStyles = StyleSheet.create({
     borderRadius: 6,
     color: '#F6F2EB',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     textAlign: 'center',
     paddingVertical: 5,
     paddingHorizontal: 8,
@@ -1228,7 +1228,7 @@ export const bookingWizardStyles = StyleSheet.create({
   meetingInputLimitTag: {
     color: '#8A8580',
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -1304,7 +1304,7 @@ export const bookingWizardStyles = StyleSheet.create({
   ticketTitle: {
     color: '#F6F2EB',
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     marginBottom: 4,
     fontFamily: Platform.select({

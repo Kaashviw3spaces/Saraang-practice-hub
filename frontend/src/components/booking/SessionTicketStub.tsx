@@ -48,15 +48,7 @@ export const SessionTicketStub: React.FC<SessionTicketStubProps> = ({
           <View style={styles.selectedBandPhotoCutoutWrap}>
             <Image
               source={bandMeta.watermark}
-              style={[
-                styles.selectedBandSilhouettePhoto,
-                Platform.select({
-                  web: {
-                    filter: 'grayscale(100%) contrast(290%) brightness(1.03)',
-                    mixBlendMode: 'multiply',
-                  } as any,
-                }),
-              ]}
+              style={styles.selectedBandSilhouettePhoto}
               resizeMode="cover"
             />
           </View>

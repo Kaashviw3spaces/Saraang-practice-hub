@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
     color: '#B0DA30',
     fontSize: 9,
     letterSpacing: 1.4,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     marginTop: 6,
     marginBottom: 2,
     fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     color: '#EFECE6',
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     fontFamily: Platform.select({ web: '"Anton", "Oswald", "Arial Black", sans-serif', default: 'Anton' }),
   },

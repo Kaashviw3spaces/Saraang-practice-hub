@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: '#B0DA30',
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.4,
     marginBottom: 8,
     fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: '#F6F2EB',
     fontSize: 34,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.5,
     marginBottom: 8,
     fontFamily: Platform.select({

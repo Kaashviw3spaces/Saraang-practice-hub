@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   roomTag: {
     color: '#9E9891',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: Platform.select({ web: '800', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   sessionTitle: {
     color: '#F6F2EB',
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({
       web: '"Anton", "Oswald", "Arial Black", sans-serif',
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   rigSubtitle: {
     color: '#F87171',
     fontSize: 9.5,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 1.2,
     marginBottom: 10,
     fontFamily: Platform.select({

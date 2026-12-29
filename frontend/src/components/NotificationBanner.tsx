@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: Platform.select({ web: '900', default: undefined }),
     letterSpacing: 0.8,
     fontFamily: Platform.select({ web: '"Space Mono", monospace', default: 'Space Mono' }),
   },
