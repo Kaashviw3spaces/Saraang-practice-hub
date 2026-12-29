@@ -220,9 +220,9 @@ const styles = StyleSheet.create({
   },
   sectionSubtitle: {
     color: '#9E9891',
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: Platform.select({ web: '800', default: undefined }),
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     marginTop: 2,
     fontFamily: Platform.select({
       web: '"Space Mono", monospace',
