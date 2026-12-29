@@ -64,19 +64,19 @@ export const SessionTicketStub: React.FC<SessionTicketStubProps> = ({
             </View>
           </View>
           <Svg
-            width="165"
-            height="42"
-            viewBox="0 0 165 42"
+            width="205"
+            height="48"
+            viewBox="0 0 205 48"
             style={StyleSheet.absoluteFillObject}
             pointerEvents="none"
           >
-            <Line x1="10" y1="11" x2="72" y2="11" stroke="#DDD7C9" strokeWidth="1.2" strokeDasharray="3, 8, 2, 6" />
-            <Line x1="38" y1="22" x2="152" y2="22" stroke="#DDD7C9" strokeWidth="1.4" strokeDasharray="4, 12, 1, 9, 3" />
-            <Line x1="14" y1="32" x2="128" y2="32" stroke="#DDD7C9" strokeWidth="1.1" strokeDasharray="2, 10, 3, 7" />
-            <Circle cx="8" cy="7" r="0.8" fill="#8B1E22" />
-            <Circle cx="156" cy="10" r="0.9" fill="#8B1E22" />
-            <Circle cx="6" cy="27" r="0.7" fill="#8B1E22" />
-            <Circle cx="158" cy="34" r="0.8" fill="#8B1E22" />
+            <Line x1="12" y1="13" x2="85" y2="13" stroke="#DDD7C9" strokeWidth="1.2" strokeDasharray="3, 8, 2, 6" />
+            <Line x1="48" y1="25" x2="192" y2="25" stroke="#DDD7C9" strokeWidth="1.4" strokeDasharray="4, 12, 1, 9, 3" />
+            <Line x1="18" y1="36" x2="150" y2="36" stroke="#DDD7C9" strokeWidth="1.1" strokeDasharray="2, 10, 3, 7" />
+            <Circle cx="8" cy="8" r="0.8" fill="#8B1E22" />
+            <Circle cx="196" cy="11" r="0.9" fill="#8B1E22" />
+            <Circle cx="6" cy="30" r="0.7" fill="#8B1E22" />
+            <Circle cx="198" cy="39" r="0.8" fill="#8B1E22" />
           </Svg>
         </View>
 

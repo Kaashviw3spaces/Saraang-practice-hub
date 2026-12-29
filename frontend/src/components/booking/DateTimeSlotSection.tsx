@@ -183,7 +183,12 @@ export const DateTimeSlotSection: React.FC<DateTimeSlotSectionProps> = ({
             <View style={styles.dropdownLeft}>
               <Text style={styles.dropdownTimeIcon}>🕒</Text>
               <View style={styles.dropdownTriggerTextCol}>
-                <Text style={[styles.dropdownValueText, !selectedSlot && styles.dropdownPlaceholderText]}>
+                <Text
+                  style={[styles.dropdownValueText, !selectedSlot && styles.dropdownPlaceholderText]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
                   {selectedSlot ? selectedSlot.label : 'Select an available 1-hour slot...'}
                 </Text>
                 {selectedSlot && (
@@ -430,10 +435,10 @@ export const DateTimeSlotSection: React.FC<DateTimeSlotSectionProps> = ({
       <View style={styles.formGroup}>
         <Text style={styles.fieldLabel}>
           {isMeetingSession
-            ? 'PEOPLE IN MEETING (PARTICIPANTS IN SLOT):'
+            ? 'PEOPLE IN MEETING:'
             : isFullBandA
-            ? 'BAND MEMBERS (PARTICIPANTS IN SLOT):'
-            : 'PEOPLE PLAYING (PARTICIPANTS IN SLOT):'}
+            ? 'BAND MEMBERS:'
+            : 'PEOPLE PLAYING:'}
         </Text>
 
         {isMeetingSession || isFullBandA ? (

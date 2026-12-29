@@ -293,14 +293,28 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         return;
       }
       await ensureRemindersChannel();
-      const tokenData = await Notifications.getExpoPushTokenAsync();
-      await api.registerPushToken(tokenData.data);
-      setPushTokenStatus('Notifications enabled on this device.');
-      showNotification({
-        title: 'ALERTS ENABLED',
-        message: 'You will receive booking confirmations and 15-minute warnings on this phone.',
-        type: 'success',
-      });
+      try {
+        const tokenData = await Notifications.getExpoPushTokenAsync({
+          projectId: '86417dd8-eb3f-4304-845a-fbbf05781eeb',
+        });
+        await api.registerPushToken(tokenData.data);
+        setPushTokenStatus('Push & on-device rehearsal alerts enabled.');
+        showNotification({
+          title: 'ALERTS ENABLED',
+          message: 'You will receive booking confirmations, 15-minute warnings, and session-end alerts on this phone.',
+          type: 'success',
+        });
+      } catch (pushErr: any) {
+        // Permission is already granted, so on-device exact-time reminders still work offline
+        // even if FCM cloud push credentials aren't attached to this Android build yet.
+        console.warn('Expo push token unavailable:', pushErr?.message || pushErr);
+        setPushTokenStatus('On-device alerts enabled (15m warning & session-end).');
+        showNotification({
+          title: 'ON-DEVICE ALERTS ENABLED',
+          message: 'Your phone will notify you 15 minutes before and exactly when each booked slot ends.',
+          type: 'success',
+        });
+      }
     } catch (err: any) {
       setPushTokenStatus('Could not enable notifications right now.');
       showNotification({
@@ -372,6 +386,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         />
         <View style={styles.cardScrim} pointerEvents="none" />
         <RockTextureOverlay pattern="mesh" opacity={0.05} />
+        <View style={styles.userCardInner}>
 
         <View style={styles.passHeaderStamp}>
           <LightningSvg color="#B0DA30" size={12} style={{ marginRight: 6 }} />
@@ -417,6 +432,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         <View style={styles.credentialSoundwave}>
           <SoundwaveSvg color="#B0DA30" secondaryColor="#DDD7C9" height={22} variant="metallica" />
+        </View>
         </View>
       </View>
 
@@ -698,14 +714,22 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#DDD7C9',
     borderRadius: 12,
-    padding: 24,
-    alignItems: 'center',
     marginBottom: 24,
     position: 'relative',
     overflow: 'hidden',
   },
+  userCardInner: {
+    padding: 24,
+    alignItems: 'center',
+    width: '100%',
+    zIndex: 2,
+  },
   cardCollage: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
     opacity: 1,
   },
   cardScrim: {

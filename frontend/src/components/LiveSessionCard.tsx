@@ -340,7 +340,8 @@ const styles = StyleSheet.create({
   ticketContentCol: {
     paddingLeft: 13,
     paddingRight: '40%',
-    paddingVertical: 14,
+    paddingTop: 18,
+    paddingBottom: 14,
     justifyContent: 'space-between',
     zIndex: 2,
   },
@@ -357,7 +358,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   bandSilhouettePhoto: {
-    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
     opacity: 0.96,
   },
   ticketHeader: {
@@ -387,11 +389,12 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 22,
     letterSpacing: 0.6,
+    paddingTop: 2,
     fontFamily: Platform.select({
       web: '"Anton", "Impact", "Arial Black", sans-serif',
       default: 'Anton',
     }),
-    lineHeight: 25,
+    lineHeight: 31,
   },
   capacityMonospace: {
     color: '#26221D',
