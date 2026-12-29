@@ -11,6 +11,7 @@ import {
 } from '../api/client';
 import { playNotificationSound } from '../utils/sound';
 import { tokenStorage } from '../utils/tokenStorage';
+import { signOutNativeGoogle } from '../utils/nativeGoogleSignIn';
 import { getLocalDateString } from '../utils/date';
 
 export interface InAppNotification {
@@ -180,7 +181,7 @@ export const useStore = create<AppState>((set) => ({
     } catch {
       // Clear local session even if server is unreachable
     } finally {
-      await tokenStorage.clearTokens();
+      await Promise.all([tokenStorage.clearTokens(), signOutNativeGoogle()]);
       set({
         isAuthenticated: false,
         currentUser: null,

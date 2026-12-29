@@ -42,6 +42,12 @@ module.exports = {
       "expo-font",
       "expo-secure-store",
       [
+        "@react-native-google-signin/google-signin",
+        {
+          iosUrlScheme: "com.googleusercontent.apps.576228315050-k5vm4ggu8qn3c2r8h19eerd9b8hp5oqa"
+        }
+      ],
+      [
         "expo-notifications",
         {
           icon: "./assets/notification-icon.png",

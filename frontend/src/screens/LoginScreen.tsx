@@ -8,17 +8,16 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
 import { useStore } from '../store/useStore';
 import { api } from '../api/client';
 import { playNotificationSound } from '../utils/sound';
+import {
+  configureNativeGoogleSignIn,
+  promptNativeGoogleSignIn,
+} from '../utils/nativeGoogleSignIn';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { PunkRansomLogo } from '../components/PunkRansomLogo';
 import { RockTextureOverlay } from '../components/RockTextureOverlay';
-
-// Required for native OAuth session completion
-WebBrowser.maybeCompleteAuthSession();
 
 const AVAILABLE_INSTRUMENTS = [
   'Electric Guitar',
@@ -80,15 +79,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     Platform.OS === 'ios' ? iosClientId || webClientId : androidClientId || webClientId;
   const isGoogleConfigured = Boolean(isWeb ? webClientId : effectiveNativeClientId);
 
-  // Native iOS/Android OAuth hook — fall back to a placeholder only when unconfigured
-  // so expo-auth-session never throws an uncaught invariant error during render.
-  const [nativeRequest, nativeResponse, promptNativeAsync] = Google.useIdTokenAuthRequest({
-    clientId: webClientId || 'unconfigured',
-    webClientId: webClientId || 'unconfigured',
-    iosClientId: iosClientId || webClientId || 'unconfigured',
-    androidClientId: androidClientId || webClientId || 'unconfigured',
-    selectAccount: true,
-  });
+  // Configure native Google Play Services SDK on Android / iOS (no-op on web)
+  useEffect(() => {
+    if (!isWeb) {
+      configureNativeGoogleSignIn(webClientId, iosClientId);
+    }
+  }, [isWeb, webClientId, iosClientId]);
 
   const completeBackendLogin = useCallback(
     async (idToken: string, inst: string, tags: string[]) => {
@@ -178,26 +174,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isWeb]);
 
-  // Handle native iOS/Android OAuth response
-  useEffect(() => {
-    if (isWeb || !nativeResponse) return;
-
-    if (nativeResponse.type === 'error') {
-      setErrorMessage(nativeResponse.error?.message || 'Google sign-in failed. Please try again.');
-      return;
-    }
-
-    if (nativeResponse.type === 'success') {
-      const idToken =
-        nativeResponse.authentication?.idToken || nativeResponse.params?.id_token;
-      if (!idToken) {
-        setErrorMessage('Google did not return a verification token. Please try again.');
-        return;
-      }
-      completeBackendLogin(idToken, primaryInstrument, selectedTags);
-    }
-  }, [isWeb, nativeResponse, primaryInstrument, selectedTags, completeBackendLogin]);
-
   const toggleTag = (tag: string) => {
     if (selectedTags.includes(tag)) {
       setSelectedTags(selectedTags.filter((t) => t !== tag));
@@ -245,15 +221,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       return;
     }
 
-    // Native iOS / Android
+    // Native iOS / Android: 1-tap system Google account picker (no Chrome, no redirect URI)
+    setIsLoading(true);
     try {
-      await promptNativeAsync();
+      const result = await promptNativeGoogleSignIn();
+      if (result.cancelled) {
+        setIsLoading(false);
+        return;
+      }
+      if (result.error || !result.idToken) {
+        setErrorMessage(result.error || 'Google did not return a verification token.');
+        setIsLoading(false);
+        return;
+      }
+      await completeBackendLogin(result.idToken, primaryInstrument, selectedTags);
     } catch (err: any) {
       setErrorMessage(err?.message || 'Unable to open Google Sign-In. Please try again.');
+      setIsLoading(false);
     }
   };
 
-  const isButtonDisabled = isLoading || (!isWeb && !nativeRequest);
+  const isButtonDisabled = isLoading;
 
   return (
     <View style={styles.pageWrapper}>
