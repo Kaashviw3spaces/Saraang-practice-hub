@@ -32,7 +32,8 @@ module.exports = {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#0d0d0d"
       },
-      package: "org.saarang.practicehub"
+      package: "org.saarang.practicehub",
+      permissions: ["POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "VIBRATE"]
     },
     web: {
       bundler: "metro"
