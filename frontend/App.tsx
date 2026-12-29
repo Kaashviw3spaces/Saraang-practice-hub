@@ -32,6 +32,7 @@ import { AnimatedPressable } from './src/components/AnimatedPressable';
 import { LightningSvg } from './src/components/LightningSvg';
 import { PunkRansomLogo } from './src/components/PunkRansomLogo';
 import { RockTextureOverlay } from './src/components/RockTextureOverlay';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ensureRemindersChannel } from './src/utils/localReminders';
 
 // Dynamically inject Google Fonts on Web
@@ -62,8 +63,8 @@ const getTabIndicatorIndex = (tab: Tab): number => {
   return 2;
 };
 
-export default function App() {
-  const [fontsLoaded] = useFonts({
+function AppContent() {
+  const [fontsLoaded, fontError] = useFonts({
     Anton: Anton_400Regular,
     Oswald: Oswald_700Bold,
     Oswald_600SemiBold,
@@ -305,7 +306,7 @@ export default function App() {
     };
   }, [isAuthenticated, currentUser?.id, showNotification, setWizardStep]);
 
-  if (!fontsLoaded || isHydratingAuth) {
+  if ((!fontsLoaded && !fontError) || isHydratingAuth) {
     return (
       <SafeAreaView style={styles.loadingArea}>
         <StatusBar barStyle="light-content" backgroundColor="#0F0F13" />
@@ -461,6 +462,14 @@ export default function App() {
         )}
       </Animated.View>
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppContent />
+    </ErrorBoundary>
   );
 }
 

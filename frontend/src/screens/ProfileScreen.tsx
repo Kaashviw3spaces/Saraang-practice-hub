@@ -111,7 +111,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   }, [currentUser]);
 
   const handleConnectCalendar = async () => {
-    const webClientId = (process.env as any)?.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
+    const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
     if (!webClientId) {
       showNotification({
         title: 'NOT CONFIGURED',

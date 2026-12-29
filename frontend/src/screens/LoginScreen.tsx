@@ -70,21 +70,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showPrefs, setShowPrefs] = useState(false);
 
-  const webClientId = (process.env as any)?.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || undefined;
-  const iosClientId = (process.env as any)?.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || undefined;
-  const androidClientId = (process.env as any)?.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || undefined;
+  // Use static dot-access process.env.EXPO_PUBLIC_* so Expo Babel inlines them in production APKs
+  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || undefined;
+  const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || undefined;
+  const androidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || undefined;
 
   const isWeb = Platform.OS === 'web';
-  const isGoogleConfigured = Boolean(
-    isWeb ? webClientId : Platform.OS === 'ios' ? iosClientId || webClientId : androidClientId || webClientId
-  );
+  const effectiveNativeClientId =
+    Platform.OS === 'ios' ? iosClientId || webClientId : androidClientId || webClientId;
+  const isGoogleConfigured = Boolean(isWeb ? webClientId : effectiveNativeClientId);
 
-  // Native iOS/Android OAuth hook (uses PKCE code exchange -> authentication.idToken)
+  // Native iOS/Android OAuth hook — fall back to a placeholder only when unconfigured
+  // so expo-auth-session never throws an uncaught invariant error during render.
   const [nativeRequest, nativeResponse, promptNativeAsync] = Google.useIdTokenAuthRequest({
-    clientId: webClientId,
-    webClientId,
-    iosClientId,
-    androidClientId,
+    clientId: webClientId || 'unconfigured',
+    webClientId: webClientId || 'unconfigured',
+    iosClientId: iosClientId || webClientId || 'unconfigured',
+    androidClientId: androidClientId || webClientId || 'unconfigured',
     selectAccount: true,
   });
 

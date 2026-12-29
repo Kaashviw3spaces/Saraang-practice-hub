@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { tokenStorage } from '../utils/tokenStorage';
 
 const getBaseUrl = () => {
-  const customUrl = (process.env as any)?.EXPO_PUBLIC_API_URL;
+  const customUrl = process.env.EXPO_PUBLIC_API_URL;
   if (customUrl) {
     return customUrl;
   }

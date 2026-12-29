@@ -51,6 +51,9 @@ module.exports = {
       ]
     ],
     extra: {
+      eas: {
+        projectId: "86417dd8-eb3f-4304-845a-fbbf05781eeb"
+      },
       apiBaseUrl: process.env.EXPO_PUBLIC_API_URL || "http://localhost:8001",
       googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "",
       googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "",
