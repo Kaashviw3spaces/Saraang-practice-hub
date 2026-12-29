@@ -16,11 +16,12 @@ import logging
 import os
 from datetime import date, time
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from authenticator import IS_PRODUCTION, JWT_SECRET_KEY, is_rishihood_email, make_rate_limiter
@@ -295,6 +296,25 @@ def create_calendar_router(get_db_dep, get_current_user_dep) -> APIRouter:
         tags=["Google Calendar"],
         dependencies=[Depends(make_rate_limiter("calendar", 20, 60))],
     )
+
+    @router.get("/callback", summary="HTTPS OAuth callback that redirects mobile app back to saarang://")
+    async def calendar_oauth_callback(
+        code: Optional[str] = None,
+        state: Optional[str] = None,
+        error: Optional[str] = None,
+    ):
+        """Allows Web OAuth Client IDs to connect Google Calendar on Android/iOS via HTTPS redirect."""
+        params: Dict[str, str] = {}
+        if code:
+            params["code"] = code
+        if state:
+            params["state"] = state
+        if error:
+            params["error"] = error
+        target = "saarang://calendar-callback"
+        if params:
+            target = f"{target}?{urlencode(params)}"
+        return RedirectResponse(url=target, status_code=302)
 
     @router.get("/status", summary="Check Google Calendar sync status for signed-in member")
     async def calendar_status(

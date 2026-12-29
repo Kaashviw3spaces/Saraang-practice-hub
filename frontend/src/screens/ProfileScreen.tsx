@@ -12,9 +12,9 @@ import {
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
 import { useStore } from '../store/useStore';
-import { api } from '../api/client';
+import { api, API_BASE_URL } from '../api/client';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { RockTextureOverlay } from '../components/RockTextureOverlay';
 import { SoundwaveSvg } from '../components/SoundwaveSvg';
@@ -139,38 +139,52 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       return;
     }
 
-    // Native iOS / Android OAuth code flow
+    // Native iOS / Android: use HTTPS backend callback so Google Web Client ID accepts the redirect
     setIsCalBusy(true);
     try {
-      const redirectUri = AuthSession.makeRedirectUri({ scheme: 'saarang' });
-      const req = new AuthSession.AuthRequest({
-        clientId: webClientId,
-        redirectUri,
-        responseType: AuthSession.ResponseType.Code,
-        scopes: [CALENDAR_SCOPE],
-        extraParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-          login_hint: currentUser?.email || '',
-        },
+      const state = makeRandomState();
+      const redirectUri = `${API_BASE_URL}/api/calendar/callback`;
+      const appReturnUrl = 'saarang://calendar-callback';
+      const query = new URLSearchParams({
+        client_id: webClientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: CALENDAR_SCOPE,
+        access_type: 'offline',
+        prompt: 'consent',
+        login_hint: currentUser?.email || '',
+        state,
       });
-      const res = await req.promptAsync({
-        authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-      });
-      if (res.type === 'success' && res.params?.code) {
-        const connected = await api.connectGoogleCalendar(res.params.code, redirectUri);
-        setCalConnected(true);
-        setCalEmail(connected.calendar_email);
-        showNotification({
-          title: 'GOOGLE CALENDAR CONNECTED',
-          message: `Synced ${connected.synced_existing_bookings} upcoming booking(s). Future bookings sync automatically.`,
-          type: 'success',
-        });
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${query.toString()}`;
+      const res = await WebBrowser.openAuthSessionAsync(authUrl, appReturnUrl);
+
+      if (res.type === 'success' && res.url) {
+        const queryStr = res.url.split('?')[1] || '';
+        const params = new URLSearchParams(queryStr);
+        const oauthError = params.get('error');
+        if (oauthError) {
+          throw new Error(oauthError === 'access_denied' ? 'Calendar permission was cancelled.' : `Google error: ${oauthError}`);
+        }
+        const returnedState = params.get('state');
+        if (returnedState && returnedState !== state) {
+          throw new Error('Calendar security check failed (state mismatch). Please try again.');
+        }
+        const code = params.get('code');
+        if (code) {
+          const connected = await api.connectGoogleCalendar(code, redirectUri);
+          setCalConnected(true);
+          setCalEmail(connected.calendar_email);
+          showNotification({
+            title: 'GOOGLE CALENDAR CONNECTED',
+            message: `Synced ${connected.synced_existing_bookings} upcoming booking(s). Future bookings sync automatically.`,
+            type: 'success',
+          });
+        }
       }
     } catch (err: any) {
       showNotification({
         title: 'CALENDAR ERROR',
-        message: err.response?.data?.detail || 'Could not connect Google Calendar.',
+        message: err.response?.data?.detail || err.message || 'Could not connect Google Calendar.',
         type: 'alert',
       });
     } finally {
