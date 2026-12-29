@@ -87,13 +87,9 @@ const styles = StyleSheet.create({
   },
   asphaltBg: {
     ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
     opacity: 0.22,
   },
   paperTile: {
     ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
   },
 });
