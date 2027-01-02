@@ -143,7 +143,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     setIsCalBusy(true);
     try {
       const state = makeRandomState();
-      const redirectUri = `${API_BASE_URL}/api/calendar/callback`;
+      const redirectUri = `${API_BASE_URL.replace(/\/+$/, '')}/api/calendar/callback`;
       const appReturnUrl = 'saarang://calendar-callback';
       const query = new URLSearchParams({
         client_id: webClientId,
@@ -166,7 +166,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           throw new Error(oauthError === 'access_denied' ? 'Calendar permission was cancelled.' : `Google error: ${oauthError}`);
         }
         const returnedState = params.get('state');
-        if (returnedState && returnedState !== state) {
+        if (!returnedState || returnedState !== state) {
           throw new Error('Calendar security check failed (state mismatch). Please try again.');
         }
         const code = params.get('code');

@@ -119,7 +119,7 @@ function AppContent() {
       return;
     }
 
-    if (savedState && returnedState !== savedState) {
+    if (!savedState || returnedState !== savedState) {
       showNotification({
         title: 'SECURITY CHECK FAILED',
         message: 'Calendar state mismatch. Please try connecting again.',
