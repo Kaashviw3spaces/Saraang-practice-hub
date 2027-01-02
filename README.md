@@ -3,73 +3,78 @@
 </p>
 
 <p align="center">
-  <a href="https://saraang-api.onrender.com/ready"><img src="https://img.shields.io/badge/LIVE_API-ON_AIR-C6EA3B?style=for-the-badge&labelColor=0D0D0D&logo=render&logoColor=C6EA3B" alt="Live API Status" /></a>
-  <img src="https://img.shields.io/badge/FASTAPI-BACKEND-C92B2B?style=for-the-badge&labelColor=0D0D0D&logo=fastapi&logoColor=F4F2EA" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/EXPO_51-MOBILE_APP-E5DEC9?style=for-the-badge&labelColor=0D0D0D&logo=expo&logoColor=E5DEC9" alt="Expo React Native" />
-  <img src="https://img.shields.io/badge/POSTGRES_16-NO_CLASHES-D99B26?style=for-the-badge&labelColor=0D0D0D&logo=postgresql&logoColor=D99B26" alt="PostgreSQL 16" />
-  <img src="https://img.shields.io/badge/REDIS_7-LIVE_STATUS-C92B2B?style=for-the-badge&labelColor=0D0D0D&logo=redis&logoColor=C92B2B" alt="Redis 7" />
-  <img src="https://img.shields.io/badge/GOOGLE_LOGIN-RISHIHOOD_ONLY-C6EA3B?style=for-the-badge&labelColor=0D0D0D&logo=google&logoColor=C6EA3B" alt="Google SSO" />
+  <a href="https://saraang-api.onrender.com/ready"><img src="https://img.shields.io/badge/LIVE_API-ON_AIR-B9DC35?style=flat-square&labelColor=0C0B0A&logo=render&logoColor=B9DC35" alt="Live API Status" /></a>
+  <img src="https://img.shields.io/badge/FASTAPI-BACKEND-B52626?style=flat-square&labelColor=0C0B0A&logo=fastapi&logoColor=E4DAC0" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/EXPO_51-MOBILE_APP-D8CEB4?style=flat-square&labelColor=0C0B0A&logo=expo&logoColor=D8CEB4" alt="Expo React Native" />
+  <img src="https://img.shields.io/badge/POSTGRES_16-NO_CLASHES-C48B22?style=flat-square&labelColor=0C0B0A&logo=postgresql&logoColor=C48B22" alt="PostgreSQL 16" />
+  <img src="https://img.shields.io/badge/REDIS_7-LIVE_ROOMS-B52626?style=flat-square&labelColor=0C0B0A&logo=redis&logoColor=B52626" alt="Redis 7" />
+  <img src="https://img.shields.io/badge/GOOGLE_LOGIN-RISHIHOOD_ONLY-B9DC35?style=flat-square&labelColor=0C0B0A&logo=google&logoColor=B9DC35" alt="Google SSO" />
 </p>
 
-<p align="center">
-  <b>For those about to book — we salute you.</b><br/>
-  <sub>The music room booking app for <b>Saarang Music Club, Rishihood University</b>.</sub>
-</p>
+<pre align="center">
+  ========================================================================
+   SAARANG MUSIC CLUB  //  RISHIHOOD UNIVERSITY  //  BOOTLEG ZINE VOL. 01
+      "For those about to book — we salute you. Now turn it up."
+  ========================================================================
+</pre>
 
 <p align="center">
-  <a href="#-inside-the-app">Screenshots</a> &nbsp;•&nbsp;
-  <a href="#-what-it-does">Features</a> &nbsp;•&nbsp;
-  <a href="#-how-it-fits-together">How It Works</a> &nbsp;•&nbsp;
-  <a href="#-booking-a-room">Booking Flow</a> &nbsp;•&nbsp;
-  <a href="#-how-loud-is-too-loud">Sound Math</a> &nbsp;•&nbsp;
-  <a href="#-run-it-yourself">Quick Start</a>
+  <a href="#-inside-the-app"><code>[ PHOTOS ]</code></a> &nbsp;
+  <a href="#-side-a--what-it-does"><code>[ SIDE A ]</code></a> &nbsp;
+  <a href="#-how-it-works"><code>[ WIRING ]</code></a> &nbsp;
+  <a href="#-booking-a-room"><code>[ FLOW ]</code></a> &nbsp;
+  <a href="#-how-loud-is-too-loud"><code>[ LOUDNESS ]</code></a> &nbsp;
+  <a href="#-side-b--run-it-yourself"><code>[ SIDE B ]</code></a>
 </p>
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🎸 Why We Built This
+## 🎸 WHY WE BUILT THIS
 
 Every college music club knows this fight:
+
 > *"Bro, I booked the room on WhatsApp!"*  
 > *"Bro, nobody reads WhatsApp. Also there are already two drummers in here."*
 
-**Saarang Practice Hub** ends the chaos.
+**Saarang Practice Hub** ends that mess.
 
-Log in with your **Rishihood Google account**, grab a **cool ticket-style pass**, and pick what you're playing. The app checks the noise, picks the right room for you, and makes sure **no two bands get the same slot**.
+Log in with your **Rishihood Google account**, tear off a **worn-out ticket pass**, and pick what you're playing. The app checks the noise, picks the right room for you, and makes sure **no two bands get the same slot**.
 
-**Our colors:** Dark stage black `#0D0D0D`, ticket paper cream `#E5DEC9`, loud neon lime `#C6EA3B`, and rock-poster red `#C92B2B`.
+```text
+HOUSE COLORS //  #0C0B0A STAGE BLACK  |  #E4DAC0 OLD PAPER  |  #B9DC35 NEON LIME  |  #B52626 STAMP RED
+```
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 📱 Inside The App
+## 📸 INSIDE THE APP
 
-Real Android screenshots straight from the app. Feels like holding a concert ticket in your hand.
+Raw Android shots straight off the phone. Built like torn gig posters taped to the jam-room door.
 
 <table>
   <tr>
     <td align="center" width="25%">
       <img src="docs/screenshots/book-slot.jpg" alt="Book Your Slot screen with Session A and Session B tickets" width="100%" /><br/>
-      <b>⚡ PICK YOUR TICKET</b><br/>
-      <sub>Torn-edge <code>SESSION A</code> &amp; <code>SESSION B</code> passes with rock poster art.</sub>
+      <b><code>[ 01 ]</code> PICK A TICKET</b><br/>
+      <sub>Torn <code>SESSION A</code> &amp; <code>SESSION B</code> stubs with zine collage art.</sub>
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/booking-wizard.jpg" alt="Booking Wizard showing APPROVED stamp and practice modes" width="100%" /><br/>
-      <b>STAMP: <code>APPROVED</code></b><br/>
-      <sub>Pick Solo, Group, or Full Band. The rules check themselves.</sub>
+      <b><code>[ 02 ]</code> STAMPED <code>APPROVED</code></b><br/>
+      <sub>Solo, Group, or Full Band. Rules check themselves.</sub>
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/my-passes.jpg" alt="My Rehearsals screen showing 0/3 daily limit" width="100%" /><br/>
-      <b>🎟 MY PASSES</b><br/>
-      <sub>See your <b>3-a-day</b> limit, upcoming slots &amp; old bookings.</sub>
+      <b><code>[ 03 ]</code> MY PASSES</b><br/>
+      <sub>Your <b>3/day</b> limit, upcoming slots &amp; old passes.</sub>
     </td>
     <td align="center" width="25%">
       <img src="docs/screenshots/profile-card.jpg" alt="Member Profile card with guitarist silhouette" width="100%" /><br/>
-      <b>🪪 BAND PASS</b><br/>
-      <sub>Your <code>#SRG-1</code> ID card, gear tags &amp; Google Calendar sync.</sub>
+      <b><code>[ 04 ]</code> BAND ID CARD</b><br/>
+      <sub>Verified <code>#SRG-1</code> pass, gear tags &amp; Calendar sync.</sub>
     </td>
   </tr>
 </table>
@@ -78,36 +83,36 @@ Real Android screenshots straight from the app. Feels like holding a concert tic
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## ⚡ What It Does
+## 📼 SIDE A // WHAT IT DOES
 
-| # | Feature | In Plain English |
-| :--- | :--- | :--- |
-| **01** | **Rishihood Google Login** | Only `@rishihood.edu.in` accounts can get in. One tap on mobile. No outsiders. |
-| **02** | **Auto Room Pick** | No arguing over rooms. Pick your session and gear — the app picks a free room that fits. |
-| **03** | **Smart Noise Check** | Adds up instrument loudness the real way, checks room echo, and warns about muddy bass clashes. |
-| **04** | **No Double Bookings** | Even if two bands tap **Book** at the exact same second, only one gets the slot. Cancel a slot and it opens up right away. |
-| **05** | **Google Calendar Sync** | Connect once. New bookings pop into your calendar. Cancelled ones disappear. |
-| **06** | **Loud Reminders** | Phone alarms go off **15 min before the end** and **at end time** — even with no internet. Plus cloud push alerts. |
-| **07** | **Admin Panel** | Club leads can view all bookings, cancel slots, block rooms for events/repairs, and manage roles. |
-| **08** | **Costs $0 / Month** | Runs free on **Render**, **Neon**, **Upstash**, and **cron-job.org**. Zero bills. |
+| Track | Cut | In Plain English |
+| :---: | :--- | :--- |
+| **A1** | **Rishihood Google Login** | Only `@rishihood.edu.in` emails get in. One tap on mobile. No gatecrashers. |
+| **A2** | **Auto Room Pick** | Stop arguing over rooms. Pick your session &amp; gear — the app finds a free room that fits. |
+| **A3** | **Smart Noise Check** | Adds loudness the real way, checks room echo, and catches muddy bass clashes. |
+| **A4** | **No Double Bookings** | Two bands tap **Book** at the same second? Only one gets it. Cancel and it opens right away. |
+| **A5** | **Google Calendar Sync** | Link once. New slots drop onto your calendar. Cancelled ones vanish. |
+| **A6** | **Loud Reminders** | Phone alarms hit **15 min before end** &amp; **at end time** — even offline. Plus cloud pushes. |
+| **A7** | **Admin Control Room** | Leads see all bookings, cancel slots, block rooms for fests/repairs &amp; edit roles. |
+| **A8** | **$0 / Month Stack** | Free on **Render**, **Neon**, **Upstash**, and **cron-job.org**. Zero bills. |
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🏗️ How It Fits Together
+## 🔌 HOW IT WORKS
 
 ```mermaid
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'background': '#0D0D0D',
-    'primaryColor': '#1C1B19',
-    'primaryTextColor': '#F4F2EA',
-    'primaryBorderColor': '#C6EA3B',
-    'lineColor': '#C92B2B',
-    'secondaryColor': '#262320',
-    'tertiaryColor': '#161513',
+    'background': '#0C0B0A',
+    'primaryColor': '#171512',
+    'primaryTextColor': '#E4DAC0',
+    'primaryBorderColor': '#B9DC35',
+    'lineColor': '#B52626',
+    'secondaryColor': '#211E1A',
+    'tertiaryColor': '#13110F',
     'fontFamily': 'monospace'
   }
 }}%%
@@ -148,10 +153,10 @@ flowchart TD
     API --> EXPO
     CRON -->|"Pings server"| API
 
-    classDef acid fill:#1B1E12,stroke:#C6EA3B,stroke-width:2px,color:#C6EA3B;
-    classDef crimson fill:#261414,stroke:#C92B2B,stroke-width:2px,color:#F4F2EA;
-    classDef cream fill:#E5DEC9,stroke:#0D0D0D,stroke-width:2px,color:#0D0D0D;
-    classDef ochre fill:#241D11,stroke:#D99B26,stroke-width:2px,color:#D99B26;
+    classDef acid fill:#1A1D11,stroke:#B9DC35,stroke-width:2px,color:#B9DC35;
+    classDef crimson fill:#251212,stroke:#B52626,stroke-width:2px,color:#E4DAC0;
+    classDef cream fill:#DDD4BB,stroke:#0C0B0A,stroke-width:2px,color:#0C0B0A;
+    classDef ochre fill:#221B10,stroke:#C48B22,stroke-width:2px,color:#C48B22;
 
     class APP,LOCAL,GSDK acid;
     class API,AI,AUTH,ADMIN crimson;
@@ -163,24 +168,24 @@ flowchart TD
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🎟️ Booking a Room
+## 🎟️ BOOKING A ROOM
 
 ```mermaid
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'actorBkg': '#1A1917',
-    'actorBorder': '#C6EA3B',
-    'actorTextColor': '#F4F2EA',
-    'signalColor': '#E5DEC9',
-    'signalTextColor': '#F4F2EA',
-    'noteBkgColor': '#C92B2B',
-    'noteTextColor': '#F4F2EA',
-    'noteBorderColor': '#F4F2EA',
-    'sequenceNumberColor': '#0D0D0D',
-    'labelBoxBkgColor': '#C6EA3B',
-    'labelBoxBorderColor': '#0D0D0D',
-    'labelTextColor': '#0D0D0D'
+    'actorBkg': '#171512',
+    'actorBorder': '#B9DC35',
+    'actorTextColor': '#E4DAC0',
+    'signalColor': '#D8CEB4',
+    'signalTextColor': '#E4DAC0',
+    'noteBkgColor': '#B52626',
+    'noteTextColor': '#EDE6D3',
+    'noteBorderColor': '#E4DAC0',
+    'sequenceNumberColor': '#0C0B0A',
+    'labelBoxBkgColor': '#B9DC35',
+    'labelBoxBorderColor': '#0C0B0A',
+    'labelTextColor': '#0C0B0A'
   }
 }}%%
 sequenceDiagram
@@ -205,16 +210,16 @@ sequenceDiagram
     Note over You,Side: Plug in. Play loud.
 ```
 
-### Life of a Pass
+### LIFE OF A PASS
 
 ```mermaid
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'primaryColor': '#1C1B19',
-    'primaryTextColor': '#F4F2EA',
-    'primaryBorderColor': '#C6EA3B',
-    'lineColor': '#C92B2B',
+    'primaryColor': '#171512',
+    'primaryTextColor': '#E4DAC0',
+    'primaryBorderColor': '#B9DC35',
+    'lineColor': '#B52626',
     'fontFamily': 'monospace'
   }
 }}%%
@@ -236,11 +241,11 @@ stateDiagram-v2
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🔊 How Loud Is Too Loud? (Sound Math)
+## 🔊 HOW LOUD IS TOO LOUD?
 
 Two **60 dB** guitars do **not** make **120 dB**. (That would be a jet engine inside the jam room.)
 
-Sound adds up on a **log scale** (real physics!):
+Real sound adds up on a **log scale**:
 
 $$L_{\text{sum}} = 10 \cdot \log_{10} \left( \sum_{i=1}^{n} \text{qty}_i \cdot 10^{\frac{L_i}{10}} \right)$$
 
@@ -256,12 +261,14 @@ $$L_{\text{effective}} = L_{\text{sum}} + 10 \cdot \log_{10}(\text{echo\_factor}
 
 > **So:** $60\text{ dB} + 60\text{ dB} = \mathbf{63.0\text{ dB}}$, never `120 dB`.
 
-### The 4 Simple Club Rules
+### THE 4 HOUSE RULES
 
-- **Max 3 a day:** Up to 3 active bookings per person per day (`6:00 AM – 11:00 PM` IST).
-- **Room size:** No packing 15 people into a 6-person room.
-- **Noise check:** Checks total loudness and warns when low/bass sounds clash.
-- **No overlaps:** Postgres blocks any time clash right in the database:
+```text
+[1] MAX 3 A DAY   :: Up to 3 active bookings per person per day (6:00 AM - 11:00 PM IST).
+[2] NO PACKING    :: Stay under the room & session people limit.
+[3] NOISE CHECK   :: Checks total loudness & warns when low/bass sounds clash.
+[4] NO OVERLAPS   :: Postgres blocks any time clash right inside the database.
+```
 
 ```sql
 CONSTRAINT no_overlapping_active_bookings EXCLUDE USING gist (
@@ -274,7 +281,7 @@ CONSTRAINT no_overlapping_active_bookings EXCLUDE USING gist (
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🎛️ Run It Yourself (Quick Start)
+## 📼 SIDE B // RUN IT YOURSELF
 
 ### 1. Start the backend (Docker)
 ```bash
@@ -300,36 +307,35 @@ npm install
 npm start        # Scan QR on your phone, or press 'w' for web
 ```
 
-### 3. Try the API docs
-Open [`http://localhost:8001/docs`](http://localhost:8001/docs) in your browser.  
-Live server check: [`saraang-api.onrender.com/ready`](https://saraang-api.onrender.com/ready).
+### 3. Open the API docs
+Local: [`http://localhost:8001/docs`](http://localhost:8001/docs) &nbsp;|&nbsp; Live server: [`saraang-api.onrender.com/ready`](https://saraang-api.onrender.com/ready)
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 📡 Main API Routes
+## 📡 MAIN API ROUTES
 
 | Area | Route | What It Does |
 | :--- | :--- | :--- |
 | **Login** | `POST /api/auth/google` | Sign in with Rishihood Google |
 | **Profile** | `GET / PATCH /api/auth/me` | View or edit your profile |
-| **Rooms & Gear** | `GET /api/rooms` · `session-types` · `instruments` · `blackouts` | Get rooms, sessions, instruments & blocked times |
+| **Rooms & Gear** | `GET /api/rooms` · `session-types` · `instruments` · `blackouts` | Get rooms, sessions, gear &amp; blocked times |
 | **Noise Check** | `POST /api/bookings/acoustic-check` | Test loudness before booking |
 | **Bookings** | `POST /api/bookings` · `GET /api/bookings` | Book a slot or list bookings |
-| **Cancel** | `POST /api/bookings/{id}/cancel` | Free the room & clear Google Calendar |
+| **Cancel** | `POST /api/bookings/{id}/cancel` | Free the room &amp; clear Google Calendar |
 | **Calendar** | `GET /api/calendar/callback` · `POST connect` · `disconnect` | Link or unlink Google Calendar |
 | **Live Rooms** | `GET /api/dashboard/now-playing` · `rooms/live` | See who's playing right now |
-| **Alerts** | `POST /api/users/push-token` · `GET /api/notifications` | Set up push alerts & read messages |
+| **Alerts** | `POST /api/users/push-token` · `GET /api/notifications` | Set up push alerts &amp; read messages |
 | **Admin** | `/api/admin/*` | Cancel slots, block rooms, change roles, view logs |
-| **Health** | `GET /ready` · `/health` · `/api/policy` | Check server status & read club rules |
+| **Health** | `GET /ready` · `/health` · `/api/policy` | Check server status &amp; read club rules |
 | **Cron** | `POST /api/internal/reminders/tick` | Secret hook that sends timed reminders |
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🧪 Tests
+## 🧪 SOUNDCHECK (TESTS)
 
 Every push to `main` runs **GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) with real Postgres 16, Redis 7, and a TypeScript check:
 
@@ -348,22 +354,21 @@ cd frontend && npx tsc --noEmit
 | `test_m3_admin.py` | Admin cancels, blocked dates, roles, logs |
 | `test_m4_notifier.py` | 12-hour alert times, push sending, cleanup |
 | `test_m5_booking_smoke.py` | Full booking flow on Postgres + Redis |
-| `test_calendar.py` | Safe Calendar tokens & event sync |
-| `test_edge_cases.py` | Hours, room limits & clash cases |
+| `test_calendar.py` | Safe Calendar tokens &amp; event sync |
+| `test_edge_cases.py` | Hours, room limits &amp; clash cases |
 
 <p align="center">
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## 🚀 More Docs
+## 📄 LINER NOTES
 
 - **Free hosting guide (Render + Neon + Upstash):** [`deploy/RENDER.md`](deploy/RENDER.md)
 - **Self-hosted Docker guide:** [`deploy/README.md`](deploy/README.md)
 - **Project checklist:** [`MILESTONES.md`](MILESTONES.md)
 
-### Stop local Docker
 ```bash
-docker compose down      # Stop (keeps your data)
+docker compose down      # Stop local Docker (keeps data)
 docker compose down -v   # Stop and wipe everything
 ```
 
@@ -371,7 +376,7 @@ docker compose down -v   # Stop and wipe everything
   <img src="docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-<p align="center">
-  <sub>Made loud for <b>Saarang Music Club — Rishihood University</b>.</sub><br/>
-  <sub><i>"Play loud, leave the room clean, and cancel your slot if you're skipping."</i> ⚡</sub>
-</p>
+<pre align="center">
+  PLAY LOUD. LEAVE THE ROOM CLEAN. CANCEL IF YOU SKIP.
+  SAARANG MUSIC CLUB  //  RISHIHOOD UNIVERSITY  //  END OF TAPE
+</pre>

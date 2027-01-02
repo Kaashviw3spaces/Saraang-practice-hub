@@ -1,167 +1,230 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="100%" role="img" aria-label="Saarang Practice Hub - Nirvana meets AC/DC grunge banner">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 410" width="100%" role="img" aria-label="Saarang Practice Hub - Gritty photocopied 90s rock zine poster">
   <defs>
-    <!-- Asphalt halftone dot texture -->
-    <pattern id="halftone" width="10" height="10" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="#ffffff" fill-opacity="0.06"/>
-      <circle cx="7" cy="7" r="0.8" fill="#C6EA3B" fill-opacity="0.04"/>
+    <!-- Coarse Xerox halftone -->
+    <pattern id="xeroxDots" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#E5DEC9" fill-opacity="0.075"/>
+      <circle cx="6" cy="6" r="0.9" fill="#000000" fill-opacity="0.32"/>
     </pattern>
 
-    <!-- Diagonal warning/hazard stripes -->
-    <pattern id="hazard" width="24" height="24" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-      <rect width="12" height="24" fill="#C6EA3B"/>
-      <rect x="12" width="12" height="24" fill="#111111"/>
+    <!-- Diagonal worn hazard tape -->
+    <pattern id="wornHazard" width="26" height="26" patternTransform="rotate(42)" patternUnits="userSpaceOnUse">
+      <rect width="13" height="26" fill="#B9DC35"/>
+      <rect x="13" width="13" height="26" fill="#12110F"/>
     </pattern>
 
-    <!-- Subtle grunge grain -->
-    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise"/>
-      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.08 0"/>
-      <feComposite operator="in" in2="SourceGraphic"/>
+    <!-- Heavy photocopy grain overlay -->
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" seed="14" result="noise"/>
+      <feColorMatrix type="matrix" values="
+        0.9 0   0   0 0.05
+        0   0.88 0  0 0.04
+        0   0   0.78 0 0.02
+        0   0   0   0.18 0" in="noise" result="grain"/>
+      <feComposite operator="over" in="grain" in2="SourceGraphic"/>
     </filter>
 
-    <!-- Crimson glow behind bolt -->
-    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#C6EA3B"/>
-      <stop offset="55%" stop-color="#E5D138"/>
-      <stop offset="100%" stop-color="#C92B2B"/>
+    <!-- Rough Xerox edge displacement -->
+    <filter id="roughInk" x="-6%" y="-6%" width="112%" height="112%">
+      <feTurbulence type="turbulence" baseFrequency="0.045" numOctaves="3" seed="9" result="turb"/>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+
+    <!-- Subtle stamp distress -->
+    <filter id="stampWear" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed="22" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="2.6"/>
+    </filter>
+
+    <linearGradient id="asphaltBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090807"/>
+      <stop offset="48%" stop-color="#151310"/>
+      <stop offset="100%" stop-color="#0A0908"/>
     </linearGradient>
 
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090909"/>
-      <stop offset="50%" stop-color="#141312"/>
-      <stop offset="100%" stop-color="#0B0B0B"/>
+    <linearGradient id="agedPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E4DAC0"/>
+      <stop offset="55%" stop-color="#D2C7AA"/>
+      <stop offset="100%" stop-color="#BEB190"/>
     </linearGradient>
 
-    <linearGradient id="creamTicket" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#EAE3CF"/>
-      <stop offset="100%" stop-color="#D7CEB5"/>
+    <linearGradient id="boltInk" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B9DC35"/>
+      <stop offset="50%" stop-color="#C89B2B"/>
+      <stop offset="100%" stop-color="#B52626"/>
     </linearGradient>
+
+    <!-- Torn paper bottom edge mask -->
+    <clipPath id="tornBottom">
+      <polygon points="0,0 1200,0 1200,392 1168,402 1134,394 1096,406 1044,395 998,404 950,393 900,406 848,396 798,405 742,394 694,407 640,395 588,406 530,393 476,404 422,395 366,407 312,394 256,406 204,395 148,405 96,393 44,404 0,392"/>
+    </clipPath>
   </defs>
 
-  <!-- Main poster background -->
-  <rect width="1200" height="390" rx="14" fill="url(#bgGrad)"/>
-  <rect width="1200" height="390" rx="14" fill="url(#halftone)"/>
+  <g clip-path="url(#tornBottom)">
+    <!-- Distressed wall background -->
+    <rect width="1200" height="410" fill="url(#asphaltBg)"/>
+    <rect width="1200" height="410" fill="url(#xeroxDots)"/>
 
-  <!-- Giant subtle background crimson slash -->
-  <polygon points="820,0 1200,0 1200,260 690,390 540,390" fill="#C92B2B" fill-opacity="0.11"/>
-  <polygon points="0,335 1200,310 1200,390 0,390" fill="#161513" fill-opacity="0.85"/>
+    <!-- Faded dried-crimson poster tear slash -->
+    <polygon points="790,0 1200,0 1200,300 660,410 510,410" fill="#B52626" fill-opacity="0.14"/>
+    <!-- Dark scuff vignette band -->
+    <rect x="0" y="318" width="1200" height="92" fill="#070605" fill-opacity="0.52"/>
 
-  <!-- Top hazard tape trim -->
-  <rect x="0" y="0" width="1200" height="10" fill="url(#hazard)" opacity="0.9"/>
-  <!-- Bottom crimson accent stripe -->
-  <rect x="0" y="380" width="1200" height="10" fill="#C92B2B"/>
-
-  <!-- Distressed border frame -->
-  <rect x="20" y="24" width="1160" height="342" rx="6" fill="none" stroke="#302D2A" stroke-width="2" stroke-dasharray="14 6 4 6"/>
-
-  <!-- Background distressed guitar soundwave -->
-  <polyline points="28,312 110,312 128,274 146,344 166,286 184,328 202,300 220,318 242,312 370,312 388,266 408,352 428,290 446,334 468,312 640,312 660,256 680,358 702,282 722,330 744,312 1172,312"
-            fill="none" stroke="#C6EA3B" stroke-width="2.2" stroke-opacity="0.32" stroke-linejoin="round"/>
-
-  <!-- Top-left grunge sticker tape -->
-  <g transform="translate(52, 46) rotate(-2)">
-    <rect x="0" y="0" width="248" height="34" fill="#C6EA3B"/>
-    <text x="16" y="23" font-family="'Courier New', monospace" font-size="14" font-weight="900" letter-spacing="2" fill="#0D0D0D">&#9889; AMPS WARMED // LIVE</text>
-  </g>
-
-  <!-- Top-right club badge -->
-  <g transform="translate(888, 46) rotate(1.5)">
-    <rect x="0" y="0" width="256" height="34" rx="2" fill="#C92B2B"/>
-    <text x="14" y="22" font-family="'Courier New', monospace" font-size="13" font-weight="900" letter-spacing="1.6" fill="#F4F2EA">RISHIHOOD UNI // EST. LOUD</text>
-  </g>
-
-  <!-- AC/DC-inspired giant lightning bolt splitting composition -->
-  <g transform="translate(470, 52) rotate(12)" opacity="0.96">
-    <polygon points="95,0 10,152 72,152 38,274 162,102 92,102" fill="#0D0D0D" transform="translate(7,7)"/>
-    <polygon points="95,0 10,152 72,152 38,274 162,102 92,102" fill="url(#boltGrad)" stroke="#F4F2EA" stroke-width="3" stroke-linejoin="miter"/>
-  </g>
-
-  <!-- Left main typography -->
-  <g transform="translate(54, 152)">
-    <!-- Shadow layer -->
-    <text x="5" y="5" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="112" font-weight="900" letter-spacing="4" fill="#C92B2B">SAARANG</text>
-    <!-- Foreground chalk white -->
-    <text x="0" y="0" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="112" font-weight="900" letter-spacing="4" fill="#F4F2EA">SAARANG</text>
-
-    <!-- Secondary rock line -->
-    <text x="4" y="64" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="54" font-weight="900" letter-spacing="6" fill="#C6EA3B">PRACTICE HUB</text>
-
-    <!-- Witty tagline -->
-    <text x="4" y="106" font-family="'Courier New', monospace" font-size="19" font-weight="700" letter-spacing="0.8" fill="#E5DEC9">Come as you are. Book before someone else plugs in.</text>
-
-    <!-- Sub chips -->
-    <g transform="translate(4, 128)">
-      <rect x="0" y="0" width="142" height="28" rx="3" fill="#1E1C1A" stroke="#C92B2B" stroke-width="1.5"/>
-      <text x="14" y="19" font-family="'Courier New', monospace" font-size="12" font-weight="800" fill="#F4F2EA">&#9679; 6 AM - 11 PM</text>
-
-      <rect x="154" y="0" width="154" height="28" rx="3" fill="#1E1C1A" stroke="#C6EA3B" stroke-width="1.5"/>
-      <text x="168" y="19" font-family="'Courier New', monospace" font-size="12" font-weight="800" fill="#C6EA3B">&#9679; LOG dB ENGINE</text>
-
-      <rect x="320" y="0" width="166" height="28" rx="3" fill="#1E1C1A" stroke="#D99B26" stroke-width="1.5"/>
-      <text x="334" y="19" font-family="'Courier New', monospace" font-size="12" font-weight="800" fill="#D99B26">&#9679; ZERO DOUBLE-BOOK</text>
+    <!-- Photocopy horizontal scratch streaks -->
+    <g stroke="#E5DEC9" stroke-opacity="0.09" stroke-width="1">
+      <line x1="0" y1="68" x2="1200" y2="66"/>
+      <line x1="0" y1="143" x2="1200" y2="145"/>
+      <line x1="0" y1="229" x2="1200" y2="227"/>
+      <line x1="0" y1="311" x2="1200" y2="314"/>
+      <line x1="0" y1="362" x2="1200" y2="360"/>
     </g>
-  </g>
-
-  <!-- Right side: tilted perforated concert ticket stub illustration -->
-  <g transform="translate(748, 114) rotate(-5)">
-    <rect x="6" y="8" width="380" height="196" rx="6" fill="#000000" fill-opacity="0.55"/>
-    <rect x="0" y="0" width="380" height="196" rx="6" fill="url(#creamTicket)"/>
-
-    <!-- Perforation notches & dashed line -->
-    <circle cx="88" cy="0" r="10" fill="#141312"/>
-    <circle cx="88" cy="196" r="10" fill="#141312"/>
-    <line x1="88" y1="14" x2="88" y2="182" stroke="#181715" stroke-width="3" stroke-dasharray="8 8"/>
-
-    <!-- Barcode on left stub -->
-    <g transform="translate(18, 42)" fill="#181715">
-      <rect x="0" y="0" width="52" height="5"/>
-      <rect x="0" y="9" width="52" height="2"/>
-      <rect x="0" y="15" width="52" height="7"/>
-      <rect x="0" y="26" width="52" height="3"/>
-      <rect x="0" y="33" width="52" height="2"/>
-      <rect x="0" y="39" width="52" height="6"/>
-      <rect x="0" y="49" width="52" height="3"/>
-      <rect x="0" y="56" width="52" height="8"/>
-      <rect x="0" y="68" width="52" height="2"/>
-      <rect x="0" y="74" width="52" height="5"/>
-      <rect x="0" y="83" width="52" height="3"/>
-      <rect x="0" y="90" width="52" height="7"/>
-    </g>
-    <text x="20" y="162" font-family="'Courier New', monospace" font-size="14" font-weight="900" letter-spacing="3" fill="#181715">PASS</text>
-
-    <!-- Main ticket copy -->
-    <text x="108" y="34" font-family="'Courier New', monospace" font-size="12" font-weight="800" letter-spacing="1.4" fill="#4A453B">&#9679; SELECTED SOUND ROOM:</text>
-    <text x="108" y="86" font-family="Impact, 'Arial Narrow', sans-serif" font-size="52" font-weight="900" letter-spacing="2" fill="#111111">SESSION A</text>
-    <text x="108" y="114" font-family="'Courier New', monospace" font-size="13" font-weight="800" fill="#2A2722">CAPACITY // UP TO 8 MUSICIANS</text>
-    <text x="108" y="136" font-family="'Courier New', monospace" font-size="11.5" font-weight="700" fill="#4A453B">Drums, amps, riffs &amp; zero excuses.</text>
-
-    <!-- CTA stub button -->
-    <rect x="108" y="150" width="164" height="30" rx="3" fill="#111111"/>
-    <text x="124" y="170" font-family="'Courier New', monospace" font-size="12" font-weight="900" letter-spacing="1.4" fill="#F4F2EA">ADMIT ONE &#8594;</text>
-
-    <!-- Tilted red APPROVED stamp -->
-    <g transform="translate(186, 56) rotate(-14)" opacity="0.72">
-      <rect x="0" y="0" width="174" height="46" rx="4" fill="none" stroke="#C92B2B" stroke-width="4.5" stroke-dasharray="16 3 22 4"/>
-      <text x="14" y="33" font-family="Impact, 'Arial Narrow', sans-serif" font-size="31" font-weight="900" letter-spacing="4" fill="#C92B2B">APPROVED</text>
+    <g stroke="#000000" stroke-opacity="0.45" stroke-width="1.6">
+      <line x1="40" y1="196" x2="640" y2="198"/>
+      <line x1="300" y1="274" x2="1180" y2="270"/>
+      <line x1="120" y1="95" x2="540" y2="92"/>
     </g>
 
-    <!-- Acid lime sticker corner -->
-    <g transform="translate(274, -10) rotate(5)">
-      <rect x="0" y="0" width="108" height="24" fill="#C6EA3B"/>
-      <text x="8" y="16" font-family="'Courier New', monospace" font-size="10" font-weight="900" fill="#0D0D0D">MAX 3 / DAY</text>
-    </g>
-  </g>
+    <!-- Worn hazard stripe top -->
+    <rect x="0" y="0" width="1200" height="12" fill="url(#wornHazard)" opacity="0.82"/>
+    <!-- Bottom dried-red strip -->
+    <rect x="0" y="384" width="1200" height="26" fill="#B52626" opacity="0.88"/>
 
-  <!-- Scratched grunge speckles -->
-  <g fill="#F4F2EA" fill-opacity="0.16">
-    <circle cx="312" cy="84" r="1.8"/>
-    <circle cx="326" cy="92" r="1.1"/>
-    <circle cx="628" cy="60" r="1.6"/>
-    <circle cx="650" cy="74" r="1.2"/>
-    <circle cx="712" cy="312" r="1.5"/>
-    <circle cx="1140" cy="118" r="2.0"/>
-    <circle cx="1126" cy="338" r="1.4"/>
-    <circle cx="94" cy="334" r="1.3"/>
+    <!-- Roughed-up xerox border -->
+    <rect x="20" y="24" width="1160" height="344" fill="none" stroke="#E5DEC9" stroke-opacity="0.22" stroke-width="2.5" stroke-dasharray="22 8 6 10" filter="url(#roughInk)"/>
+
+    <!-- Masking tape strips pinning poster corners -->
+    <g opacity="0.72">
+      <polygon points="-6,38 78,-10 92,16 8,64" fill="#CFC4A4" stroke="#8C8064" stroke-width="1"/>
+      <polygon points="1108,-6 1210,46 1196,72 1094,20" fill="#CFC4A4" stroke="#8C8064" stroke-width="1"/>
+    </g>
+
+    <!-- Background gritty amp feedback wave -->
+    <polyline points="20,322 102,322 118,284 134,352 152,292 170,336 188,308 206,326 226,322 362,322 382,272 400,360 420,296 438,342 458,322 622,322 642,262 664,364 686,288 708,334 732,322 1180,322"
+              fill="none" stroke="#B9DC35" stroke-width="2.4" stroke-opacity="0.34" filter="url(#roughInk)"/>
+
+    <!-- Ink splatters (punk zine grit) -->
+    <g fill="#E5DEC9" fill-opacity="0.2">
+      <circle cx="46" cy="118" r="3.4"/>
+      <circle cx="58" cy="126" r="1.4"/>
+      <circle cx="38" cy="134" r="1.8"/>
+      <circle cx="394" cy="64" r="2.8"/>
+      <circle cx="408" cy="58" r="1.2"/>
+      <circle cx="672" cy="78" r="4.1"/>
+      <circle cx="688" cy="90" r="1.7"/>
+      <circle cx="662" cy="98" r="1.2"/>
+      <circle cx="1142" cy="342" r="3.6"/>
+      <circle cx="1126" cy="350" r="1.6"/>
+      <circle cx="1158" cy="330" r="1.3"/>
+      <circle cx="96" cy="346" r="2.5"/>
+    </g>
+    <g fill="#B52626" fill-opacity="0.52">
+      <circle cx="562" cy="322" r="4.5"/>
+      <circle cx="580" cy="316" r="2"/>
+      <circle cx="548" cy="334" r="1.6"/>
+      <circle cx="1098" cy="112" r="3.2"/>
+      <circle cx="1112" cy="122" r="1.5"/>
+      <circle cx="310" cy="248" r="2.2"/>
+    </g>
+
+    <!-- Top-left neon tape label -->
+    <g transform="translate(54, 48) rotate(-2.5)" filter="url(#roughInk)">
+      <rect x="0" y="0" width="268" height="36" fill="#B9DC35"/>
+      <text x="14" y="24" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="900" letter-spacing="1.6" fill="#0D0C0B">&#9889; AMPS WARMED // BOOTLEG</text>
+    </g>
+
+    <!-- Top-right weathered stamp label -->
+    <g transform="translate(880, 48) rotate(1.8)" filter="url(#roughInk)">
+      <rect x="0" y="0" width="266" height="36" fill="#B52626"/>
+      <text x="14" y="24" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="900" letter-spacing="1.5" fill="#EDE6D3">RISHIHOOD UNI // EST. LOUD</text>
+    </g>
+
+    <!-- Jagged AC/DC-style lightning bolt -->
+    <g transform="translate(468, 48) rotate(14)" filter="url(#roughInk)">
+      <polygon points="98,0 10,162 76,162 40,290 168,108 96,108" fill="#050504" transform="translate(9,8)"/>
+      <polygon points="98,0 10,162 76,162 40,290 168,108 96,108" fill="url(#boltInk)" stroke="#E4DAC0" stroke-width="3" stroke-linejoin="miter"/>
+    </g>
+
+    <!-- Main gritty poster headline -->
+    <g transform="translate(54, 162)">
+      <!-- Misaligned Xerox offset print layers -->
+      <text x="7" y="7" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="116" font-weight="900" letter-spacing="5" fill="#B52626" filter="url(#roughInk)">SAARANG</text>
+      <text x="-3" y="2" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="116" font-weight="900" letter-spacing="5" fill="#B9DC35" opacity="0.28">SAARANG</text>
+      <text x="0" y="0" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="116" font-weight="900" letter-spacing="5" fill="#EDE6D3" filter="url(#roughInk)">SAARANG</text>
+
+      <!-- Second line -->
+      <text x="4" y="64" font-family="Impact, 'Arial Narrow', 'Franklin Gothic Heavy', sans-serif" font-size="54" font-weight="900" letter-spacing="7" fill="#B9DC35" filter="url(#roughInk)">PRACTICE HUB</text>
+
+      <!-- Typewriter zine tagline -->
+      <rect x="0" y="82" width="538" height="32" fill="#0B0A08" fill-opacity="0.72"/>
+      <text x="8" y="104" font-family="'Courier New', Courier, monospace" font-size="18" font-weight="700" letter-spacing="0.4" fill="#E4DAC0">Come as you are. Book before someone else plugs in.</text>
+
+      <!-- Old-school stamped chips -->
+      <g transform="translate(2, 130)">
+        <rect x="0" y="0" width="144" height="28" fill="#171512" stroke="#B52626" stroke-width="2" filter="url(#roughInk)"/>
+        <text x="12" y="19" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="900" fill="#EDE6D3">[ 6AM - 11PM ]</text>
+
+        <rect x="156" y="0" width="150" height="28" fill="#171512" stroke="#B9DC35" stroke-width="2" filter="url(#roughInk)"/>
+        <text x="168" y="19" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="900" fill="#B9DC35">[ NOISE CHECK ]</text>
+
+        <rect x="318" y="0" width="166" height="28" fill="#171512" stroke="#C48B22" stroke-width="2" filter="url(#roughInk)"/>
+        <text x="330" y="19" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="900" fill="#C48B22">[ NO CLASHES ]</text>
+      </g>
+    </g>
+
+    <!-- Aged torn concert ticket stub on right -->
+    <g transform="translate(744, 118) rotate(-5.5)">
+      <rect x="8" y="9" width="388" height="202" fill="#000000" fill-opacity="0.65"/>
+      <g filter="url(#roughInk)">
+        <rect x="0" y="0" width="388" height="202" fill="url(#agedPaper)" stroke="#24201A" stroke-width="2"/>
+        <!-- Stained coffee-ring scuff -->
+        <circle cx="322" cy="158" r="34" fill="none" stroke="#856C46" stroke-opacity="0.26" stroke-width="5"/>
+        <circle cx="322" cy="158" r="30" fill="none" stroke="#856C46" stroke-opacity="0.14" stroke-width="2"/>
+      </g>
+
+      <!-- Perforated tear line -->
+      <circle cx="90" cy="0" r="11" fill="#141210"/>
+      <circle cx="90" cy="202" r="11" fill="#141210"/>
+      <line x1="90" y1="16" x2="90" y2="186" stroke="#1C1915" stroke-width="3.2" stroke-dasharray="8 8"/>
+
+      <!-- Worn barcode -->
+      <g transform="translate(18, 42)" fill="#181512">
+        <rect x="0" y="0" width="54" height="5"/>
+        <rect x="0" y="9" width="54" height="2"/>
+        <rect x="0" y="15" width="54" height="8"/>
+        <rect x="0" y="27" width="54" height="3"/>
+        <rect x="0" y="34" width="54" height="2"/>
+        <rect x="0" y="40" width="54" height="6"/>
+        <rect x="0" y="50" width="54" height="3"/>
+        <rect x="0" y="57" width="54" height="9"/>
+        <rect x="0" y="70" width="54" height="2"/>
+        <rect x="0" y="76" width="54" height="5"/>
+        <rect x="0" y="85" width="54" height="3"/>
+        <rect x="0" y="92" width="54" height="7"/>
+      </g>
+      <text x="20" y="168" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="900" letter-spacing="3" fill="#1C1915">STUB</text>
+
+      <!-- Ticket text -->
+      <text x="110" y="36" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="900" letter-spacing="1.2" fill="#3D372E">&#9679; PRACTICE ROOM PASS:</text>
+      <text x="110" y="88" font-family="Impact, 'Arial Narrow', sans-serif" font-size="52" font-weight="900" letter-spacing="2" fill="#13110E" filter="url(#stampWear)">SESSION A</text>
+      <text x="110" y="118" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="900" fill="#2A2620">MAX // 8 MUSICIANS</text>
+      <text x="110" y="140" font-family="'Courier New', Courier, monospace" font-size="11.5" font-weight="700" fill="#463F34">Drums, amps, loud nights.</text>
+
+      <rect x="110" y="156" width="168" height="30" fill="#13110E"/>
+      <text x="126" y="176" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="900" letter-spacing="1.2" fill="#E4DAC0">ADMIT ONE &#8594;</text>
+
+      <!-- Distressed rubber APPROVED stamp -->
+      <g transform="translate(184, 58) rotate(-15)" opacity="0.78" filter="url(#stampWear)">
+        <rect x="0" y="0" width="180" height="48" fill="none" stroke="#B52626" stroke-width="5" stroke-dasharray="18 4 24 3 10 4"/>
+        <text x="16" y="34" font-family="Impact, 'Arial Narrow', sans-serif" font-size="32" font-weight="900" letter-spacing="4" fill="#B52626">APPROVED</text>
+      </g>
+
+      <!-- Torn tape sticker -->
+      <g transform="translate(274, -12) rotate(5)" filter="url(#roughInk)">
+        <rect x="0" y="0" width="114" height="25" fill="#B9DC35"/>
+        <text x="10" y="17" font-family="'Courier New', Courier, monospace" font-size="10.5" font-weight="900" fill="#0D0C0B">MAX 3 / DAY</text>
+      </g>
+    </g>
+
+    <!-- Heavy overall film/paper grain -->
+    <rect width="1200" height="410" fill="#000000" fill-opacity="0" filter="url(#paperGrain)" opacity="0.55"/>
   </g>
-  <rect width="1200" height="390" rx="14" fill="#ffffff" filter="url(#rough)" opacity="0.25"/>
 </svg>

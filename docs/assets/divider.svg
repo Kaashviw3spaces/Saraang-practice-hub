@@ -1,10 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 28" width="100%" role="presentation">
-  <rect width="1200" height="28" fill="#0E0E0E" rx="4"/>
-  <line x1="0" y1="14" x2="430" y2="14" stroke="#C92B2B" stroke-width="2.5" stroke-dasharray="16 6"/>
-  <polyline points="430,14 452,14 464,4 476,24 488,7 500,21 512,10 524,18 536,14 558,14"
-            fill="none" stroke="#C6EA3B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="600" y="19" text-anchor="middle" font-family="'Courier New', monospace" font-size="13" font-weight="900" letter-spacing="4" fill="#E5DEC9">&#9889; &#9889; &#9889;</text>
-  <polyline points="642,14 664,14 676,10 688,18 700,7 712,21 724,4 736,24 748,14 770,14"
-            fill="none" stroke="#C6EA3B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <line x1="770" y1="14" x2="1200" y2="14" stroke="#C92B2B" stroke-width="2.5" stroke-dasharray="16 6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 32" width="100%" role="img" aria-label="grunge divider">
+  <defs>
+    <filter id="jagged" x="-2%" y="-15%" width="104%" height="130%">
+      <feTurbulence type="turbulence" baseFrequency="0.06" numOctaves="3" seed="5" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="3"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="32" fill="#0C0B0A"/>
+  <g filter="url(#jagged)">
+    <line x1="8" y1="16" x2="418" y2="16" stroke="#B52626" stroke-width="3.2" stroke-dasharray="22 7 6 9"/>
+    <polyline points="424,16 446,16 458,4 470,27 484,8 498,24 510,11 524,20 538,16 556,16"
+              fill="none" stroke="#B9DC35" stroke-width="3" stroke-linejoin="miter"/>
+    <text x="600" y="21" text-anchor="middle" font-family="'Courier New', monospace" font-size="14" font-weight="900" letter-spacing="4" fill="#D8CEB4">&#9889;///&#9889;</text>
+    <polyline points="644,16 662,16 676,20 690,11 702,24 716,8 730,27 742,4 754,16 776,16"
+              fill="none" stroke="#B9DC35" stroke-width="3" stroke-linejoin="miter"/>
+    <line x1="782" y1="16" x2="1192" y2="16" stroke="#B52626" stroke-width="3.2" stroke-dasharray="18 8 10 6"/>
+  </g>
+  <g fill="#E4DAC0" fill-opacity="0.22">
+    <circle cx="114" cy="8" r="1.5"/>
+    <circle cx="290" cy="24" r="1.8"/>
+    <circle cx="912" cy="9" r="1.4"/>
+    <circle cx="1064" cy="23" r="1.9"/>
+  </g>
 </svg>
