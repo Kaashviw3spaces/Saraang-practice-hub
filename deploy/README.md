@@ -92,8 +92,7 @@ Validation
 Against an isolated stack (tests create/delete their own records):
 
 ```sh
-docker compose --env-file /absolute/path/test.env -f compose.production.yml exec -T backend pytest tests/test_ai_engine.py tests/production -v
-docker compose --env-file /absolute/path/test.env -f compose.production.yml exec -T backend pytest tests/test_api.py -v
+docker compose --env-file /absolute/path/test.env -f compose.production.yml exec -T backend pytest tests/test_ai_engine.py tests/test_m1_auth.py tests/test_m3_admin.py tests/test_m4_notifier.py tests/test_m5_booking_smoke.py tests/test_calendar.py tests/test_edge_cases.py -v
 ```
 
 Verification tests use real PostgreSQL and replace SMTP delivery with a capture

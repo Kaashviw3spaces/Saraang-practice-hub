@@ -81,25 +81,20 @@ Visit [`http://localhost:8001/docs`](http://localhost:8001/docs) in your browser
 All tests run asynchronously inside the containerized environment:
 
 ```bash
-docker exec saraang_backend pytest -v
+# Runs the same suite as GitHub Actions CI (.github/workflows/ci.yml)
+docker exec saraang_backend pytest tests/test_ai_engine.py tests/test_m1_auth.py tests/test_m3_admin.py tests/test_m4_notifier.py tests/test_m5_booking_smoke.py tests/test_calendar.py tests/test_edge_cases.py -v
 ```
 
-### Verified Test Cases (15/15 Passing):
-- **`test_acoustic_math_rule_60db_plus_60db`**: Asserts $60\text{ dB} + 60\text{ dB} = 63.0\text{ dB}$ (never linear $120\text{ dB}$).
-- **`test_acoustic_math_via_instrument_profiles`**: Logarithmic summation across multi-instrument profiles.
-- **`test_never_add_linearly`**: Ensures linear addition failure modes are impossible.
-- **`test_empty_instruments_baseline`**: Returns ambient baseline room silence ($35.0\text{ dB}$).
-- **`test_acoustic_evaluation_threshold_rejection`**: Rejects sessions exceeding room decibel ceilings.
-- **`test_frequency_collision_and_lockdown`**: Enforces strict recording lockdown and catches low-end frequency mud.
-- **`test_health_endpoint`**: Verifies DB and Redis connectivity.
-- **`test_catalogues_retrieval`**: Verifies seeded rooms, instruments, and session types.
-- **`test_user_creation_and_validation`**: Validates email regex and prevents duplicate registrations.
-- **`test_ai_acoustic_dry_run`**: Tests `/api/bookings/acoustic-check`.
-- **`test_rule_1_daily_booking_limit`**: Enforces max 1 active booking per user per date.
-- **`test_rule_2_capacity_enforcement`**: Enforces session type participant limit and room capacity.
-- **`test_rule_3_acoustic_rejection_on_booking`**: Blocks noisy reservations from being written to DB.
-- **`test_concurrency_exclusion_and_rebooking`**: Tests PostgreSQL `EXCLUDE USING gist` rejection on overlapping time intervals, followed by re-booking upon cancellation.
-- **`test_redis_dashboard`**: Validates the live 'Now Playing' room telemetry cache.
+### Current Test Coverage:
+- **`test_ai_engine.py`**: Logarithmic decibel summation ($60 + 60 = 63.0\text{ dB}$), baseline silence, echo factors, and acoustic compatibility checks.
+- **`test_m1_auth.py`**: Google-only Rishihood SSO domain validation (`@rishihood.edu.in` and valid subdomains), rotating JWT/refresh tokens, and endpoint auth lockdown.
+- **`test_m3_admin.py`**: Admin bookings overview, override cancellations, blackouts, member role management, and audit logs.
+- **`test_m4_notifier.py`**: Reminder formatting (12-hour times), push dispatch, and notification helpers.
+- **`test_m5_booking_smoke.py`**: Booking flow smoke checks against PostgreSQL + Redis.
+- **`test_calendar.py`**: Encrypted Google Calendar token handling and booking event sync.
+- **`test_edge_cases.py`**: Validation, operating hours, and concurrency edge cases.
+
+*(Legacy unauthenticated integration tests in the old `test_api.py` were removed; they remain accessible in Git history.)*
 
 ---
 
@@ -150,9 +145,12 @@ When an overlap occurs, FastAPI catches the database `ExclusionViolationError` a
 - `GET /api/instruments`: List instrument catalogue with `base_decibels` and `frequency_band`.
 - `GET /api/rooms/{room_id}/schedule?query_date=YYYY-MM-DD`: Confirmed bookings for a given room.
 
-### 2. Users
-- `POST /api/users`: Register a new club user (`name`, `email`, `phone_number`).
-- `GET /api/users`: List registered members.
+### 2. Auth & Users
+- `POST /api/auth/google`: Sign in with a Rishihood Google ID token (`@rishihood.edu.in` or valid subdomain) and receive rotating JWT access/refresh tokens.
+- `GET /api/auth/me` / `PATCH /api/auth/me`: View or update the signed-in member's profile.
+- `POST /api/auth/refresh` / `POST /api/auth/logout`: Rotate refresh token or revoke active session tokens.
+- `POST /api/users` / `GET /api/users`: Super-admin only (protects member PII).
+- `POST /api/users/push-token`: Register an Expo push notification token for the signed-in member.
 
 ### 3. AI Acoustic Dry-Run
 - `POST /api/bookings/acoustic-check`:

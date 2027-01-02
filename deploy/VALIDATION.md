@@ -1,3 +1,5 @@
+> **Historical snapshot (13 November 2026):** This note predates the Google-only Rishihood SSO migration, admin/blackout features, Google Calendar sync, and GitHub Actions CI (`.github/workflows/ci.yml`), which runs the current backend test suite and frontend TypeScript check on every push to `main`.
+
 Validation against PostgreSQL 16 and Redis 7
 ==========================================
 

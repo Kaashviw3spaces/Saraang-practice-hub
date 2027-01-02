@@ -495,7 +495,7 @@ async def get_club_policy():
     """Returns club booking rules and privacy policy summary for in-app display and store review."""
     return {
         "club": "Saraang Music Club — Rishihood University",
-        "updated_at": "2026-12-29",
+        "updated_at": "2027-01-02",
         "booking_rules": [
             "Operating hours: 6:00 AM to 11:00 PM.",
             "Maximum 3 active bookings per member per day.",
@@ -504,8 +504,12 @@ async def get_club_policy():
         ],
         "privacy": {
             "auth_provider": "Google OAuth 2.0 (Rishihood University accounts only: @rishihood.edu.in and valid subdomains).",
-            "data_collected": [],
-            "data_sharing": "",
+            "data_collected": [
+                "Name, university email, profile photo, and optional phone number, instrument, and tags.",
+                "Room bookings, session details, notification history, and optional Expo push token.",
+                "If Google Calendar sync is enabled, an encrypted OAuth refresh token and synced event IDs.",
+            ],
+            "data_sharing": "Data is used only to operate Saraang Music Club room bookings and alerts. It is never sold or shared with advertisers.",
             "account_deletion": "Members may request data deletion by contacting Saraang Music Club leads.",
         },
     }
