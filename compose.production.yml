@@ -45,6 +45,7 @@ services:
       APP_ENV: production
       DATABASE_URL: postgresql://saraang:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/saraang_db
       REDIS_URL: redis://redis:6379/0
+      CELERY_WORKER_ENABLED: "true"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:?Set GOOGLE_CLIENT_IDS}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}

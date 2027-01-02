@@ -48,6 +48,31 @@ import notifier
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("saraang_api")
 
+CELERY_WORKER_ENABLED = os.getenv("CELERY_WORKER_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+_background_tasks: set = set()
+
+
+def dispatch_notification(task, **kwargs: Any) -> None:
+    """
+    Sends a notification task via Celery when a dedicated worker is running,
+    or runs it directly in a background thread (e.g. Render Free with no worker)
+    so Expo push alerts are not stranded in Redis.
+    """
+    if CELERY_WORKER_ENABLED:
+        try:
+            task.delay(**kwargs)
+            return
+        except Exception as exc:
+            logger.warning("Celery dispatch unavailable (running direct background thread): %s", exc)
+
+    try:
+        loop = asyncio.get_running_loop()
+        bg = loop.create_task(asyncio.to_thread(task, **kwargs))
+        _background_tasks.add(bg)
+        bg.add_done_callback(_background_tasks.discard)
+    except RuntimeError:
+        task(**kwargs)
+
 # Database Configuration
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -1995,31 +2020,18 @@ async def create_booking(
     except Exception as notif_err:
         logger.warning("Could not persist confirmation notification: %s", notif_err)
 
-    try:
-        notifier.send_booking_confirmation.delay(
-            booking_id=booking_id,
-            user_name=user_row["name"],
-            user_email=user_row["email"],
-            room_name=assigned_room["name"],
-            booking_date=str(booking.booking_date),
-            start_time=str(booking.start_time),
-            end_time=str(booking.end_time),
-            effective_decibels=evaluation_effective_db,
-            push_token=user_row.get("push_token"),
-        )
-    except Exception as e:
-        logger.warning("Celery dispatch unavailable (running synchronous notification mock): %s", e)
-        notifier.send_booking_confirmation(
-            booking_id=booking_id,
-            user_name=user_row["name"],
-            user_email=user_row["email"],
-            room_name=assigned_room["name"],
-            booking_date=str(booking.booking_date),
-            start_time=str(booking.start_time),
-            end_time=str(booking.end_time),
-            effective_decibels=evaluation_effective_db,
-            push_token=user_row.get("push_token"),
-        )
+    dispatch_notification(
+        notifier.send_booking_confirmation,
+        booking_id=booking_id,
+        user_name=user_row["name"],
+        user_email=user_row["email"],
+        room_name=assigned_room["name"],
+        booking_date=str(booking.booking_date),
+        start_time=str(booking.start_time),
+        end_time=str(booking.end_time),
+        effective_decibels=evaluation_effective_db,
+        push_token=user_row.get("push_token"),
+    )
 
     # Best-effort automatic Google Calendar sync for booking owner
     cal_event_id = await sync_booking_created(
@@ -2149,27 +2161,16 @@ async def cancel_booking(
         logger.warning("Could not persist cancellation notification: %s", notif_err)
 
     # Dispatch cancellation notification
-    try:
-        notifier.send_cancellation_alert.delay(
-            booking_id=booking_id,
-            user_name=booking["user_name"],
-            user_email=booking["user_email"],
-            room_name=booking["room_name"],
-            booking_date=str(booking["booking_date"]),
-            start_time=str(booking["start_time"]),
-            push_token=booking["push_token"],
-        )
-    except Exception as e:
-        logger.warning("Celery dispatch unavailable (running synchronous notification mock): %s", e)
-        notifier.send_cancellation_alert(
-            booking_id=booking_id,
-            user_name=booking["user_name"],
-            user_email=booking["user_email"],
-            room_name=booking["room_name"],
-            booking_date=str(booking["booking_date"]),
-            start_time=str(booking["start_time"]),
-            push_token=booking["push_token"],
-        )
+    dispatch_notification(
+        notifier.send_cancellation_alert,
+        booking_id=booking_id,
+        user_name=booking["user_name"],
+        user_email=booking["user_email"],
+        room_name=booking["room_name"],
+        booking_date=str(booking["booking_date"]),
+        start_time=str(booking["start_time"]),
+        push_token=booking["push_token"],
+    )
 
     return {
         "status": "success",
@@ -2390,27 +2391,16 @@ async def simulate_expiry_warning(
         message,
     )
 
-    try:
-        notifier.send_session_expiry_warning.delay(
-            booking_id=booking_id,
-            user_name=user["name"],
-            user_email=user["email"],
-            room_name=room_name,
-            booking_date=booking_date,
-            end_time=end_time,
-            push_token=user["push_token"],
-        )
-    except Exception as e:
-        logger.warning("Celery dispatch unavailable (running synchronous mock): %s", e)
-        notifier.send_session_expiry_warning(
-            booking_id=booking_id,
-            user_name=user["name"],
-            user_email=user["email"],
-            room_name=room_name,
-            booking_date=booking_date,
-            end_time=end_time,
-            push_token=user["push_token"],
-        )
+    dispatch_notification(
+        notifier.send_session_expiry_warning,
+        booking_id=booking_id,
+        user_name=user["name"],
+        user_email=user["email"],
+        room_name=room_name,
+        booking_date=booking_date,
+        end_time=end_time,
+        push_token=user["push_token"],
+    )
 
     return {
         "status": "success",
@@ -2473,27 +2463,16 @@ async def simulate_session_over(
         message,
     )
 
-    try:
-        notifier.send_session_over_alert.delay(
-            booking_id=booking_id,
-            user_name=user["name"],
-            user_email=user["email"],
-            room_name=room_name,
-            booking_date=booking_date,
-            end_time=end_time,
-            push_token=user["push_token"],
-        )
-    except Exception as e:
-        logger.warning("Celery dispatch unavailable (running synchronous mock): %s", e)
-        notifier.send_session_over_alert(
-            booking_id=booking_id,
-            user_name=user["name"],
-            user_email=user["email"],
-            room_name=room_name,
-            booking_date=booking_date,
-            end_time=end_time,
-            push_token=user["push_token"],
-        )
+    dispatch_notification(
+        notifier.send_session_over_alert,
+        booking_id=booking_id,
+        user_name=user["name"],
+        user_email=user["email"],
+        room_name=room_name,
+        booking_date=booking_date,
+        end_time=end_time,
+        push_token=user["push_token"],
+    )
 
     return {
         "status": "success",
