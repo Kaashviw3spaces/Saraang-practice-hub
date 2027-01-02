@@ -52,7 +52,7 @@ HOUSE COLORS //  #0C0B0A STAGE BLACK  |  #E4DAC0 OLD PAPER  |  #B9DC35 NEON LIME
 
 ## 📸 INSIDE THE APP
 
-Raw Android shots straight off the phone. Built like torn gig posters taped to the jam-room door.
+Raw Android shots straight off the phone. 
 
 <table>
   <tr>
