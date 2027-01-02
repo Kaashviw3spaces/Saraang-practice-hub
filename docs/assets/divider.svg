@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 28" width="100%" role="presentation">
+  <rect width="1200" height="28" fill="#0E0E0E" rx="4"/>
+  <line x1="0" y1="14" x2="430" y2="14" stroke="#C92B2B" stroke-width="2.5" stroke-dasharray="16 6"/>
+  <polyline points="430,14 452,14 464,4 476,24 488,7 500,21 512,10 524,18 536,14 558,14"
+            fill="none" stroke="#C6EA3B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="600" y="19" text-anchor="middle" font-family="'Courier New', monospace" font-size="13" font-weight="900" letter-spacing="4" fill="#E5DEC9">&#9889; &#9889; &#9889;</text>
+  <polyline points="642,14 664,14 676,10 688,18 700,7 712,21 724,4 736,24 748,14 770,14"
+            fill="none" stroke="#C6EA3B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="770" y1="14" x2="1200" y2="14" stroke="#C92B2B" stroke-width="2.5" stroke-dasharray="16 6"/>
+</svg>
