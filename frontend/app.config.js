@@ -33,6 +33,7 @@ module.exports = {
         backgroundColor: "#0d0d0d"
       },
       package: "org.saarang.practicehub",
+      googleServicesFile: "./google-services.json",
       permissions: ["POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "VIBRATE"]
     },
     web: {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "391679849900",
+    "project_id": "saarang-practice-hub-d2a9e",
+    "storage_bucket": "saarang-practice-hub-d2a9e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:391679849900:android:803c30ffe3c2de754c3609",
+        "android_client_info": {
+          "package_name": "org.saarang.practicehub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdpAkZHsCirjpcHm4xb2ZjdvK_X_1IjsA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
