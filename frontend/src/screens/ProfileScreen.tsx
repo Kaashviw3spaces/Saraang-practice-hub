@@ -58,6 +58,28 @@ const makeRandomState = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 };
 
+const encodeQuery = (params: Record<string, string>) =>
+  Object.entries(params)
+    .filter(([, value]) => value.length > 0)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&');
+
+const parseQueryParams = (rawQuery: string): Record<string, string> => {
+  const out: Record<string, string> = {};
+  const clean = rawQuery.replace(/^\?/, '').split('#')[0];
+  if (!clean) return out;
+  for (const part of clean.split('&')) {
+    if (!part) continue;
+    const eqIdx = part.indexOf('=');
+    const rawKey = eqIdx >= 0 ? part.slice(0, eqIdx) : part;
+    const rawVal = eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
+    const key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
+    const val = decodeURIComponent(rawVal.replace(/\+/g, ' '));
+    out[key] = val;
+  }
+  return out;
+};
+
 interface ProfileScreenProps {
   onNavigateToBooking?: () => void;
   onNavigateToAdmin?: () => void;
@@ -145,7 +167,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       const state = makeRandomState();
       const redirectUri = `${API_BASE_URL.replace(/\/+$/, '')}/api/calendar/callback`;
       const appReturnUrl = 'saarang://calendar-callback';
-      const query = new URLSearchParams({
+      const query = encodeQuery({
         client_id: webClientId,
         redirect_uri: redirectUri,
         response_type: 'code',
@@ -155,21 +177,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         login_hint: currentUser?.email || '',
         state,
       });
-      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${query.toString()}`;
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${query}`;
       const res = await WebBrowser.openAuthSessionAsync(authUrl, appReturnUrl);
 
       if (res.type === 'success' && res.url) {
-        const queryStr = res.url.split('?')[1] || '';
-        const params = new URLSearchParams(queryStr);
-        const oauthError = params.get('error');
+        const qIdx = res.url.indexOf('?');
+        const queryStr = qIdx >= 0 ? res.url.slice(qIdx + 1) : '';
+        const params = parseQueryParams(queryStr);
+        const oauthError = params.error;
         if (oauthError) {
           throw new Error(oauthError === 'access_denied' ? 'Calendar permission was cancelled.' : `Google error: ${oauthError}`);
         }
-        const returnedState = params.get('state');
+        const returnedState = params.state;
         if (!returnedState || returnedState !== state) {
           throw new Error('Calendar security check failed (state mismatch). Please try again.');
         }
-        const code = params.get('code');
+        const code = params.code;
         if (code) {
           const connected = await api.connectGoogleCalendar(code, redirectUri);
           setCalConnected(true);
